@@ -38,7 +38,7 @@ describe('从记账首页导入备份', () => {
   let app: Root
 
   function textElement(label: string): HTMLElement {
-    const element = [...container.querySelectorAll('span')].find((span) => span.textContent === label)
+    const element = [...container.querySelectorAll<HTMLElement>('button, span')].find((item) => item.textContent === label)
     if (!element) throw new Error(`Missing page label: ${label}`)
     return element
   }
@@ -75,8 +75,8 @@ describe('从记账首页导入备份', () => {
     expect(container.textContent).toContain('近 7 日')
 
     act(() => container.querySelector<HTMLElement>('[aria-label="记账设置"]')?.click())
-    await act(async () => textElement('导入备份').click())
-    await act(async () => textElement('覆盖导入').click())
+    await act(async () => textElement('匯入備份').click())
+    await act(async () => textElement('覆蓋匯入').click())
 
     expect(container.textContent).toContain('从备份恢复的午餐')
     expect(container.textContent).not.toContain('导入前的账目')

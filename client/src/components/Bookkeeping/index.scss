@@ -89,6 +89,16 @@
     }
   }
 
+  .form-edit-title {
+    margin: 0 0 $sp-4;
+    padding-right: $sp-12;
+    color: $color-text-primary;
+    font-family: 'Noto Serif SC', serif;
+    font-size: $font-body-md;
+    font-weight: 500;
+    letter-spacing: 2px;
+  }
+
   .amount-row {
     display: flex;
     align-items: center;
@@ -493,7 +503,7 @@
       }
 
       &.income {
-        background: $palette-alpha-sage-20;
+        background: $color-state-success;
       }
     }
   }
@@ -538,14 +548,16 @@
 
   .record-filter {
     display: flex;
-    flex-wrap: wrap;
+    overflow-x: auto;
+    scrollbar-width: thin;
     gap: $sp-2;
     margin-bottom: $sp-4;
-    padding-left: $sp-1;
   }
 
   .record-tag {
     display: inline-flex;
+    flex: 1 0 auto;
+    white-space: nowrap;
     align-items: center;
     justify-content: center;
     min-height: $sp-12;
@@ -554,24 +566,32 @@
     border: 1px solid $color-divider-subtle;
     border-radius: $radius-2;
     box-sizing: border-box;
-    transition: background 0.2s ease, border-color 0.2s ease;
-
-    &.is-active {
-      background: $color-text-primary;
-      border-color: $color-text-primary;
-
-      .record-tag-text {
-        color: $color-bg-page;
-      }
-    }
-  }
-
-  .record-tag-text {
+    font: inherit;
     font-size: $font-body-md;
     color: $color-text-secondary;
     font-family: 'Noto Serif SC', serif;
     line-height: 1;
     letter-spacing: 1px;
+    transition: background 0.2s ease, border-color 0.2s ease;
+
+    &.expense {
+      color: $color-state-danger;
+      background: $palette-alpha-rouge-08;
+    }
+
+    &.income {
+      color: $color-state-success;
+      background: $palette-alpha-sage-08;
+    }
+
+    &[aria-pressed='true'] {
+      background: $color-text-primary;
+      border-color: transparent;
+      color: $color-bg-page;
+
+      &.expense { background: $color-state-danger; }
+      &.income { background: $color-state-success; }
+    }
   }
 
   .record-load-more {
@@ -656,7 +676,7 @@
         @include ledger.amount;
 
         &.positive { color: $color-state-success; }
-        &.negative { color: $color-text-primary; }
+        &.negative { color: $color-state-danger; }
       }
 
       .record-delete {

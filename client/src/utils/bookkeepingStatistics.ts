@@ -1,8 +1,8 @@
-import { EXPENSE_CATEGORIES } from '../constants/bookkeeping'
+import { BOOKKEEPING_CATEGORIES } from '../constants/bookkeeping'
 import { parseRecordDateTime } from './format'
-import type { BookkeepingRecord } from './store'
+import type { BookkeepingRecord, RecordType } from './store'
 
-export interface ExpensePeriod {
+interface StatisticsPeriod {
   year: number
   month?: number // 1–12，省略时统计全年
 }
@@ -17,17 +17,18 @@ function categoryName(record: BookkeepingRecord): string {
   return record.category.trim() || '未分類'
 }
 
-export function getExpenseCategories(records: readonly BookkeepingRecord[]): string[] {
-  const categories = new Set(EXPENSE_CATEGORIES)
+export function getStatisticsCategories(records: readonly BookkeepingRecord[], type: RecordType): string[] {
+  const categories = new Set(BOOKKEEPING_CATEGORIES[type])
   for (const record of records) {
-    if (record.type === 'expense') categories.add(categoryName(record))
+    if (record.type === type) categories.add(categoryName(record))
   }
   return [...categories]
 }
 
-export function summarizeExpenses(
+export function summarizeRecords(
   records: readonly BookkeepingRecord[],
-  { year, month }: ExpensePeriod,
+  type: RecordType,
+  { year, month }: StatisticsPeriod,
   selectedCategories: readonly string[],
 ): { totalCents: number; categories: CategoryTotal[] } {
   const selected = new Set(selectedCategories)
@@ -35,7 +36,7 @@ export function summarizeExpenses(
   let totalCents = 0
 
   for (const record of records) {
-    if (record.type !== 'expense') continue
+    if (record.type !== type) continue
     const name = categoryName(record)
     if (selected.size > 0 && !selected.has(name)) continue
     const date = parseRecordDateTime(record.time)

@@ -166,39 +166,47 @@
     white-space: nowrap;
 
     &[aria-pressed='true'] {
-      background: $color-text-primary;
-      color: $color-bg-page;
+      background: $palette-alpha-sand-35;
+      color: $color-text-primary;
+      font-weight: 500;
     }
 
     &:active:not([aria-pressed='true']) { background: $palette-alpha-sand-35; }
   }
 }
 
-.expense-filters .expense-category-trigger {
-  display: inline-flex;
-  align-items: center;
+.expense-types {
+  display: grid;
+  grid-template-columns: repeat(2, max-content);
   justify-content: center;
-  gap: $sp-2;
-  min-width: 0;
-  max-width: 100%;
-  margin-top: $sp-3;
-  padding: 0 $sp-5;
-  border: 1px solid $color-divider-subtle;
-  border-radius: $radius-2;
-  color: $color-text-secondary;
-  font-size: $font-caption-md;
+  margin-bottom: $sp-6;
+  border-bottom: 1px solid $color-divider-subtle;
 
-  > span:first-child {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  :where(button) {
+    position: relative;
+    min-height: $input-height-lg;
+    padding: 0 $sp-8 $sp-2;
+    color: $color-text-secondary;
+    font-size: $font-heading-md;
+    letter-spacing: 3rpx;
     white-space: nowrap;
-  }
 
-  &[aria-expanded='true'], &:active {
-    border-color: $color-brand-primary-strong;
-    background: $palette-alpha-sand-25;
-    color: $color-text-primary;
+    &[aria-pressed='true'] {
+      color: $color-text-primary;
+      font-weight: 600;
+
+      &::after {
+        position: absolute;
+        right: $sp-5;
+        bottom: 0;
+        left: $sp-5;
+        height: $sp-1;
+        background: $color-brand-primary-strong;
+        content: '';
+      }
+    }
+
+    &:active { color: $color-text-primary; }
   }
 }
 
@@ -247,11 +255,13 @@
 
 .expense-chips {
   display: flex;
-  flex-wrap: wrap;
   gap: $sp-2;
   margin-top: $sp-3;
+  overflow-x: auto;
+  scrollbar-width: thin;
 
   :where(button) {
+    flex: none;
     max-width: 100%;
     padding: $sp-2 $sp-5;
     border: 1px solid $color-divider-subtle;
@@ -259,7 +269,9 @@
     color: $color-text-secondary;
     font-size: $font-body-sm;
     letter-spacing: 1px;
-    overflow-wrap: anywhere;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 
     &[aria-pressed='true'] {
       border-color: $color-text-primary;
@@ -268,6 +280,7 @@
     }
 
     &:active:not([aria-pressed='true']) { background: $palette-alpha-sand-30; }
+    &:focus-visible { outline-offset: -2px; }
   }
 }
 

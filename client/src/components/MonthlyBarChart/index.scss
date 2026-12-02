@@ -3,6 +3,10 @@
 @use '../../styles/variables' as *;
 
 .monthly-chart {
+  .chart-y-axis {
+    min-width: max-content;
+  }
+
   .monthly-bars {
     justify-content: space-between;
     align-items: flex-end;
@@ -24,11 +28,14 @@
     height: $sp-8;
     display: flex;
     align-items: flex-end;
-    justify-content: center;
     margin-bottom: $sp-2;
     font-size: $font-body-md;
     line-height: 1;
     white-space: nowrap;
+
+    // 月初、月末的金额朝图内展开，避开纵轴刻度和卡片边缘。
+    &.align-start { justify-content: flex-start; }
+    &.align-end { justify-content: flex-end; }
   }
 
   .monthly-bar-label {

@@ -43,7 +43,7 @@ export async function exportBackupFile(file: BackupFile): Promise<'shared' | 'do
       directory: Directory.Cache,
       encoding: Encoding.UTF8,
     })
-    await Share.share({ title: name, url: saved.uri, dialogTitle: '导出备份' })
+    await Share.share({ title: name, url: saved.uri, dialogTitle: '匯出備份' })
     return 'shared'
   }
 

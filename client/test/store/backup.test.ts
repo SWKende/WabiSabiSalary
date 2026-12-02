@@ -70,7 +70,7 @@ describe('备份提醒', () => {
   })
 
   it('从未备份过时给出「从未备份」提示', () => {
-    expect(backupNotice({ degraded: false })).toContain('从未备份')
+    expect(backupNotice({ degraded: false })).toContain('尚未備份')
   })
 
   it('markBackupDone 之后短期内不再打扰', async () => {
@@ -90,12 +90,12 @@ describe('备份提醒', () => {
   it('降级时立刻提醒，不管上次备份多久以前', async () => {
     markBackupDone()
     await store.flushStore()
-    expect(backupNotice({ degraded: true })).toContain('本地库异常')
+    expect(backupNotice({ degraded: true })).toContain('本機資料庫異常')
   })
 
   it('时间戳被写坏时按「从未备份」处理，不崩', () => {
     store.writeJSON(BACKUP_STAMP_KEY, '昨天说的')
-    expect(backupNotice({ degraded: false })).toContain('从未备份')
+    expect(backupNotice({ degraded: false })).toContain('尚未備份')
   })
 })
 
@@ -202,7 +202,7 @@ describe('dumpSnapshot / applySnapshot', () => {
       await store.flushStore()
       const raw = JSON.stringify({ ...dumpSnapshot(), records: [record('valid', 10), invalidRecord] })
 
-      expect(() => parseBackup(raw)).toThrow('第 2 条')
+      expect(() => parseBackup(raw)).toThrow('第 2 筆')
       expect(store.listRecords().map((entry) => entry.id)).toEqual(['keep'])
     },
   )

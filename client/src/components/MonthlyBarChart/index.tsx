@@ -28,7 +28,7 @@ export default function MonthlyBarChart({ records }: MonthlyBarChartProps) {
         day: d,
         dateStr,
         total: dayTotal,
-        showLabel: d === 1 || d === daysInMonth || d % 5 === 1,
+        showLabel: d === daysInMonth || (d % 5 === 1 && daysInMonth - d >= 3),
       })
     }
 
@@ -77,7 +77,7 @@ export default function MonthlyBarChart({ records }: MonthlyBarChartProps) {
         <View className='chart-bars monthly-bars'>
           {chartData.days.map((day, index) => (
             <View key={day.day} className='chart-bar-col monthly-bar-col'>
-              <Text className='bar-value monthly-bar-value'>
+              <Text className={`bar-value monthly-bar-value ${index < chartData.daysInMonth / 2 ? 'align-start' : 'align-end'}`}>
                 {index === chartData.maxValueIndex ? day.total.toFixed(0) : ''}
               </Text>
               <View className='bar-track monthly-bar-track'>

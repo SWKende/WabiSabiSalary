@@ -3,7 +3,7 @@ import { useState, useMemo, useRef, useCallback, useEffect, memo } from 'react'
 import Taro from '@tarojs/taro'
 import MonthlyBarChart from '../MonthlyBarChart'
 import MonthlyPieChart from '../MonthlyPieChart'
-import { EXPENSE_CATEGORIES } from '../../constants/bookkeeping'
+import { BOOKKEEPING_CATEGORIES } from '../../constants/bookkeeping'
 import { createRecordTime, formatLocalDate, formatRecordTime, isRecordInMonth, isRecordOnDate } from '../../utils/format'
 import { addRecord, listRecords, removeRecord, updateRecord, type BookkeepingRecord } from '../../utils/store'
 import './index.scss'
@@ -21,6 +21,7 @@ export interface BookkeepingSettings {
 const RECORD_FILTER_ALL = '全部'
 /** 「最近記錄」每页条数 */
 const RECORD_PAGE_SIZE = 20
+const EDIT_SCROLL_DURATION_MS = 220
 
 // 记账页面组件
 function BookkeepingPageInner({
@@ -40,6 +41,7 @@ function BookkeepingPageInner({
   const [editingRecord, setEditingRecord] = useState<BookkeepingRecord | null>(null)
   const [formAnimDone, setFormAnimDone] = useState(false)
   const formAnimTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const editScrollFrame = useRef<number | null>(null)
 
   // 动画播完后移除 animation 属性，防止 Taro setData 触发重播
   const handleFormAnimEnd = useCallback(() => {
@@ -63,14 +65,13 @@ function BookkeepingPageInner({
   useEffect(() => {
     return () => {
       if (formAnimTimerRef.current) clearTimeout(formAnimTimerRef.current)
+      if (editScrollFrame.current !== null) cancelAnimationFrame(editScrollFrame.current)
     }
   }, [])
 
   const [recordPendingDelete, setRecordPendingDelete] = useState<BookkeepingRecord | null>(null)
-  const incomeCategories = ['薪資', '獎金', '投資', '兼職', '紅包', '其他']
-
   const [activeType, setActiveType] = useState<'expense' | 'income'>('expense')
-  const [category, setCategory] = useState(EXPENSE_CATEGORIES[0])
+  const [category, setCategory] = useState(BOOKKEEPING_CATEGORIES.expense[0])
   const [records, setRecords] = useState<BookkeepingRecord[]>(() => listRecords())
 
   // 「最近記錄」分类筛选，默认全部
@@ -79,23 +80,22 @@ function BookkeepingPageInner({
   const [visibleCount, setVisibleCount] = useState<number>(RECORD_PAGE_SIZE)
 
   const recordCategories = useMemo(() => {
-    const seen = new Set<string>()
-    for (const record of records) seen.add(record.category)
-    return Array.from(seen)
+    const categories = new Map<string, Pick<BookkeepingRecord, 'category' | 'type'>>()
+    for (const { category, type } of records) {
+      categories.set(`${type}:${category}`, { category, type })
+    }
+    return categories
   }, [records])
 
   // 选中的分类被删空后自动退回「全部」，避免停在一个空列表上
-  const activeRecordFilter =
-    recordFilter === RECORD_FILTER_ALL || recordCategories.includes(recordFilter)
-      ? recordFilter
-      : RECORD_FILTER_ALL
+  const selectedCategory = recordCategories.get(recordFilter)
 
   const visibleRecords = useMemo(
     () =>
-      activeRecordFilter === RECORD_FILTER_ALL
-        ? records
-        : records.filter((record) => record.category === activeRecordFilter),
-    [records, activeRecordFilter],
+      selectedCategory
+        ? records.filter((record) => record.type === selectedCategory.type && record.category === selectedCategory.category)
+        : records,
+    [records, selectedCategory],
   )
 
   const shownRecords = visibleRecords.slice(0, visibleCount)
@@ -125,7 +125,7 @@ function BookkeepingPageInner({
 
   const handleTypeSwitch = (type: 'expense' | 'income') => {
     setActiveType(type)
-    setCategory(type === 'expense' ? EXPENSE_CATEGORIES[0] : incomeCategories[0])
+    setCategory(BOOKKEEPING_CATEGORIES[type][0])
   }
 
   // 新建：清掉编辑态与上次残留输入
@@ -137,8 +137,10 @@ function BookkeepingPageInner({
     openForm()
   }
 
-  // 编辑：把这条记录回填进同一个表单
-  const startEdit = (record: BookkeepingRecord) => {
+  // 编辑：把选中的记录回填到首页顶部的表单。
+  const startEdit = (record: BookkeepingRecord, target: unknown) => {
+    const scroller = target instanceof HTMLElement ? target.closest<HTMLElement>('.page-scroll') : null
+
     setEditingRecord(record)
     setAmount(record.amount)
     setNote(record.note)
@@ -146,6 +148,23 @@ function BookkeepingPageInner({
     setCategory(record.category)
     setSelectedDate(record.time.slice(0, 10))
     openForm()
+    if (!scroller) return
+    if (editScrollFrame.current !== null) cancelAnimationFrame(editScrollFrame.current)
+    editScrollFrame.current = requestAnimationFrame((startTime) => {
+      const startTop = scroller.scrollTop
+      if (!startTop || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        scroller.scrollTop = 0
+        editScrollFrame.current = null
+        return
+      }
+
+      const step = (now: number) => {
+        const progress = Math.min((now - startTime) / EDIT_SCROLL_DURATION_MS, 1)
+        scroller.scrollTop = startTop * (1 - progress) ** 2
+        editScrollFrame.current = progress < 1 ? requestAnimationFrame(step) : null
+      }
+      editScrollFrame.current = requestAnimationFrame(step)
+    })
   }
 
   const handleSubmit = () => {
@@ -265,6 +284,7 @@ function BookkeepingPageInner({
             >
               <Text className='form-close-icon'>✕</Text>
             </View>
+            {editingRecord && <h2 className='form-edit-title'>編輯記錄</h2>}
             <View className='amount-row'>
               <Text className='amount-symbol'>¥</Text>
               <View
@@ -292,7 +312,7 @@ function BookkeepingPageInner({
               </View>
               <ScrollView scrollX className='category-scroll'>
                 <View className='category-row'>
-                  {(activeType === 'expense' ? EXPENSE_CATEGORIES : incomeCategories).map((cat) => (
+                  {BOOKKEEPING_CATEGORIES[activeType].map((cat) => (
                     <View
                       key={cat}
                       className={`cat-chip ${category === cat ? 'active' : ''}`}
@@ -400,22 +420,31 @@ function BookkeepingPageInner({
       {records.length > 0 && (
         <View className='records-section'>
           <Text className='records-title'>最近記錄</Text>
-          <View className='record-filter'>
-            {[RECORD_FILTER_ALL, ...recordCategories].map((tag) => (
-              <View
-                key={tag}
-                className={`record-tag${activeRecordFilter === tag ? ' is-active' : ''}`}
+          <div className='record-filter' role='group' aria-label='最近記錄分類'>
+            <button type='button' className='record-tag' aria-pressed={!selectedCategory}
+              onClick={() => {
+                setRecordFilter(RECORD_FILTER_ALL)
+                setVisibleCount(RECORD_PAGE_SIZE)
+              }}
+            >全部</button>
+            {Array.from(recordCategories, ([key, option]) => (
+              <button
+                key={key}
+                type='button'
+                className={`record-tag ${option.type}`}
+                aria-label={`${option.type === 'expense' ? '支出' : '收入'}：${option.category}`}
+                aria-pressed={recordFilter === key}
                 onClick={() => {
-                  setRecordFilter(tag)
+                  setRecordFilter(key)
                   setVisibleCount(RECORD_PAGE_SIZE)
                 }}
               >
-                <Text className='record-tag-text'>{tag}</Text>
-              </View>
+                {option.category}
+              </button>
             ))}
-          </View>
+          </div>
           {shownRecords.map((record) => (
-            <View key={record.id} className='record-item' onClick={() => startEdit(record)}>
+            <View key={record.id} className='record-item' onClick={(event) => startEdit(record, event.currentTarget)}>
               <View className='record-left'>
                 <View className='record-category-badge'>
                   <Text className='record-category'>{record.category}</Text>

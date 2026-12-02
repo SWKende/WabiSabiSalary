@@ -151,9 +151,6 @@
   border: 0;
   border-bottom: 1px solid $color-divider-subtle;
   background: transparent;
-  color: $color-text-primary;
-  font: inherit;
-  font-size: $font-body-md;
   cursor: pointer;
 
   span {
@@ -196,11 +193,32 @@
 }
 
 .settings-backup {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: $sp-6;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: $sp-4;
   margin-top: $sp-4;
+}
+
+.backup-button {
+  min-height: $input-height-md;
+  font-size: $font-body-sm;
+  padding: $sp-1 $sp-4;
+  border: 1px solid $palette-sand-300;
+  border-radius: $radius-sm;
+  background: $color-bg-page;
+  color: rgba($color-text-secondary, 0.9);
+  cursor: pointer;
+
+  &:active { background: $color-bg-surface-soft; }
+  &:focus-visible { outline: 2px solid $color-brand-primary-strong; }
+
+  &--export {
+    background: $palette-alpha-sand-50;
+    border-color: $color-brand-primary;
+    color: rgba($color-text-primary, 0.9);
+
+    &:active { background: $color-brand-primary; }
+  }
 }
 
 .settings-backup-btn {
@@ -239,13 +257,22 @@
   }
 }
 
+.settings-statistics-entry,
 .bk-setting-label {
-  flex: 1;
+  color: rgba($color-text-primary, 0.9);
   font-size: $font-body-md;
-  color: $color-text-primary;
+}
+
+.settings-statistics-entry,
+.bk-setting-label,
+.backup-button {
   font-family: 'Noto Serif SC', serif;
   font-weight: 400;
   letter-spacing: 2px;
+}
+
+.bk-setting-label {
+  flex: 1;
 }
 
 // 迷你图表缩略图 — 统一圆角卡片

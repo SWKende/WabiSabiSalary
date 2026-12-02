@@ -1,9 +1,9 @@
 import { ScrollView, View } from '@tarojs/components'
 import Taro from '@tarojs/taro'
 import { useMemo, useState } from 'react'
-import { getExpenseCategories, summarizeExpenses } from '../../utils/expenseStatistics'
+import { getStatisticsCategories, summarizeRecords } from '../../utils/bookkeepingStatistics'
 import { formatRecordTime, parseRecordDateTime } from '../../utils/format'
-import { listRecords, type BookkeepingRecord } from '../../utils/store'
+import { listRecords, type BookkeepingRecord, type RecordType } from '../../utils/store'
 import { useStoreReady } from '../../utils/useStoreReady'
 import './index.scss'
 
@@ -23,7 +23,6 @@ function getPeriodBounds(records: readonly BookkeepingRecord[], today: Month) {
   let last = today
 
   for (const record of records) {
-    if (record.type !== 'expense') continue
     const date = parseRecordDateTime(record.time)
     if (!date) continue
     const year = date.getFullYear()
@@ -88,7 +87,7 @@ function PeriodPicker({ mode, period, firstYear, last, onApply }: {
   )
 }
 
-function ExpenseStatistics() {
+function BookkeepingStatistics() {
   const [records] = useState(listRecords)
   const [today] = useState(() => {
     const now = new Date()
@@ -96,24 +95,33 @@ function ExpenseStatistics() {
   })
   const [period, setPeriod] = useState(today)
   const [mode, setMode] = useState<PeriodMode>('month')
-  const [openPicker, setOpenPicker] = useState<'period' | 'category' | null>(null)
-  const [selectedCategories, setSelectedCategories] = useState<string[]>([])
+  const [recordType, setRecordType] = useState<RecordType>('expense')
+  const [showPeriodPicker, setShowPeriodPicker] = useState(false)
+  const [categorySelections, setCategorySelections] = useState<Record<RecordType, string[]>>({ expense: [], income: [] })
   const [details, setDetails] = useState<{ name: string; count: number } | null>(null)
 
+  const typeLabel = recordType === 'expense' ? '支出' : '收入'
+  const selectedCategories = categorySelections[recordType]
   const { firstYear, last } = useMemo(() => getPeriodBounds(records, today), [records, today])
-  const categoryOptions = useMemo(() => getExpenseCategories(records), [records])
-  const { totalCents, categories } = useMemo(() => summarizeExpenses(
+  const categoryOptions = useMemo(() => getStatisticsCategories(records, recordType), [records, recordType])
+  const { totalCents, categories } = useMemo(() => summarizeRecords(
     records,
+    recordType,
     mode === 'month' ? period : { year: period.year },
     selectedCategories,
-  ), [records, mode, period, selectedCategories])
+  ), [records, recordType, mode, period, selectedCategories])
 
   const canGoBack = period.year > firstYear || (mode === 'month' && period.month > 1)
   const canGoForward = period.year < last.year || (mode === 'month' && period.month < last.month)
   const largestCategory = categories[0]?.cents ?? 0
   const categoryCount = selectedCategories.length
-  const categorySummary = categoryCount > 1 ? `已選 ${categoryCount} 類` : selectedCategories[0] ?? '全部分類'
   const currentPeriod = period.year === today.year && (mode === 'year' || period.month === today.month)
+
+  function selectRecordType(type: RecordType) {
+    if (recordType === type) return
+    setRecordType(type)
+    setDetails(null)
+  }
 
   function selectMode(next: PeriodMode) {
     setMode(next)
@@ -137,19 +145,21 @@ function ExpenseStatistics() {
   }
 
   function toggleCategory(name: string) {
-    setSelectedCategories((selected) => selected.includes(name)
-      ? selected.filter((category) => category !== name)
-      : [...selected, name])
+    setCategorySelections((selections) => {
+      const selected = selections[recordType]
+      return {
+        ...selections,
+        [recordType]: selected.includes(name)
+          ? selected.filter((category) => category !== name)
+          : [...selected, name],
+      }
+    })
     setDetails(null)
   }
 
   function clearCategories() {
-    setSelectedCategories([])
+    setCategorySelections((selections) => ({ ...selections, [recordType]: [] }))
     setDetails(null)
-  }
-
-  function togglePicker(picker: 'period' | 'category') {
-    setOpenPicker((open) => open === picker ? null : picker)
   }
 
   return (
@@ -160,10 +170,15 @@ function ExpenseStatistics() {
             <button type='button' className='expense-back' aria-label='返回' onClick={goBack}>
               <span className='expense-chevron expense-chevron--left' aria-hidden='true' />
             </button>
-            <h1>支出統計</h1>
+            <h1>收支統計</h1>
           </header>
 
           <section className='expense-filters' aria-label='統計範圍'>
+            <div className='expense-types' role='group' aria-label='收支類型'>
+              <button type='button' aria-pressed={recordType === 'expense'} onClick={() => selectRecordType('expense')}>支出</button>
+              <button type='button' aria-pressed={recordType === 'income'} onClick={() => selectRecordType('income')}>收入</button>
+            </div>
+
             <div className='expense-toolbar'>
               <div className='expense-period'>
                 <button type='button' aria-label={mode === 'month' ? '上一個月' : '上一年'} disabled={!canGoBack} onClick={() => stepPeriod(-1)}>
@@ -173,9 +188,9 @@ function ExpenseStatistics() {
                   type='button'
                   className='expense-period-label'
                   aria-label={mode === 'month' ? `選擇年月，目前是 ${period.year} 年 ${period.month} 月` : `選擇年份，目前是 ${period.year} 年`}
-                  aria-expanded={openPicker === 'period'}
+                  aria-expanded={showPeriodPicker}
                   aria-controls='expense-period-picker'
-                  onClick={() => togglePicker('period')}
+                  onClick={() => setShowPeriodPicker((visible) => !visible)}
                 >
                   <span>{period.year} 年{mode === 'month' && ` ${period.month} 月`}</span>
                   <span className='expense-chevron' aria-hidden='true' />
@@ -190,8 +205,8 @@ function ExpenseStatistics() {
               </div>
             </div>
 
-            <div id='expense-period-picker' hidden={openPicker !== 'period'}>
-              {openPicker === 'period' && (
+            <div id='expense-period-picker' hidden={!showPeriodPicker}>
+              {showPeriodPicker && (
                 <PeriodPicker
                   key={`${mode}-${period.year}-${period.month}`}
                   mode={mode}
@@ -200,47 +215,33 @@ function ExpenseStatistics() {
                   last={last}
                   onApply={(year, month) => {
                     selectPeriod(year, month)
-                    setOpenPicker(null)
+                    setShowPeriodPicker(false)
                   }}
                 />
               )}
             </div>
 
-            <button
-              type='button'
-              className='expense-category-trigger'
-              aria-label={`分類篩選，${categorySummary}`}
-              aria-expanded={openPicker === 'category'}
-              aria-controls='expense-category-picker'
-              onClick={() => togglePicker('category')}
-            >
-              <span>{categorySummary}</span>
-              <span className='expense-chevron' aria-hidden='true' />
-            </button>
-
-            <div id='expense-category-picker' hidden={openPicker !== 'category'}>
-              <div className='expense-chips' role='group' aria-label='選擇分類'>
-                <button type='button' aria-pressed={categoryCount === 0} onClick={clearCategories}>
-                  全部分類
+            <div key={recordType} className='expense-chips' role='group' aria-label='選擇分類'>
+              <button type='button' aria-pressed={categoryCount === 0} onClick={clearCategories}>
+                全部分類
+              </button>
+              {categoryOptions.map((name) => (
+                <button key={name} type='button' aria-pressed={selectedCategories.includes(name)} onClick={() => toggleCategory(name)}>
+                  {name}
                 </button>
-                {categoryOptions.map((name) => (
-                  <button key={name} type='button' aria-pressed={selectedCategories.includes(name)} onClick={() => toggleCategory(name)}>
-                    {name}
-                  </button>
-                ))}
-              </div>
+              ))}
             </div>
           </section>
 
           <section className='expense-results' aria-labelledby='expense-results-title'>
             <div className='expense-total'>
-              <h2 id='expense-results-title'>{categoryCount > 0 ? '所選分類合計' : '支出合計'}</h2>
+              <h2 id='expense-results-title'>{categoryCount > 0 ? `所選分類${typeLabel}合計` : `${typeLabel}合計`}</h2>
               <strong aria-live='polite'>{formatAmount(totalCents)}</strong>
             </div>
 
             {categories.length === 0 && (
               <div className='expense-empty'>
-                <p role='status'>{categoryCount > 0 ? '這一期的所選分類尚無支出' : '這一期尚無支出記錄'}</p>
+                <p role='status'>{categoryCount > 0 ? `這一期的所選分類尚無${typeLabel}` : `這一期尚無${typeLabel}記錄`}</p>
                 {categoryCount > 0 ? (
                   <button type='button' onClick={clearCategories}>清除分類篩選</button>
                 ) : !currentPeriod && (
@@ -300,7 +301,7 @@ function ExpenseStatistics() {
   )
 }
 
-export default function ExpenseStatisticsPage() {
+export default function BookkeepingStatisticsPage() {
   const ready = useStoreReady()
-  return ready ? <ExpenseStatistics /> : <View />
+  return ready ? <BookkeepingStatistics /> : <View />
 }

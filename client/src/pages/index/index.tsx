@@ -121,9 +121,9 @@ function HomeScreen({ onBackupImported }: { onBackupImported: () => void }) {
       const snapshot = dumpSnapshot()
       const where = await exportBackupFile(snapshot)
       markBackupDone()
-      setBackupMsg(where === 'shared' ? '已导出（系统分享面板）' : '已导出为文件')
+      setBackupMsg(where === 'shared' ? '已透過系統分享匯出' : '已匯出為檔案')
     } catch (err) {
-      setBackupMsg(`导出失败：${describeError(err)}`)
+      setBackupMsg(`匯出失敗：${describeError(err)}`)
     }
   }, [])
 
@@ -137,7 +137,7 @@ function HomeScreen({ onBackupImported }: { onBackupImported: () => void }) {
       // 校验通过才进确认态：坏文件在这一步就被挡下，本机数据一个字节没动
       setPendingBackup(parseBackup(raw))
     } catch (err) {
-      setBackupMsg(`导入失败：${describeError(err)}`)
+      setBackupMsg(`匯入失敗：${describeError(err)}`)
     }
   }, [])
 
@@ -145,16 +145,16 @@ function HomeScreen({ onBackupImported }: { onBackupImported: () => void }) {
     if (!pendingBackup || importingBackup.current) return
     importingBackup.current = true
     setPendingBackup(null)
-    setBackupMsg('正在导入…')
+    setBackupMsg('正在匯入…')
 
     try {
       await applySnapshot(pendingBackup)
       markBackupDone()
       await flushStore()
       onBackupImported()
-      void Taro.showToast({ title: '备份已导入', icon: 'success' })
+      void Taro.showToast({ title: '備份已匯入', icon: 'success' })
     } catch (err) {
-      setBackupMsg(`导入失败：${describeError(err)}`)
+      setBackupMsg(`匯入失敗：${describeError(err)}`)
     } finally {
       importingBackup.current = false
     }
@@ -199,7 +199,7 @@ function HomeScreen({ onBackupImported }: { onBackupImported: () => void }) {
                   void Taro.navigateTo({ url: '/pages/expense-statistics/index' })
                 }}
               >
-                支出統計 <span aria-hidden='true'>›</span>
+                收支統計 <span aria-hidden='true'>›</span>
               </button>
 
               <View className='settings-section'>
@@ -258,21 +258,21 @@ function HomeScreen({ onBackupImported }: { onBackupImported: () => void }) {
               <View className='settings-divider' />
 
               <View className='settings-section'>
-                <Text className='settings-section-title'>数据备份</Text>
+                <Text className='settings-section-title'>資料備份</Text>
                 <View className='settings-backup'>
-                  <Text className='settings-backup-btn' onClick={handleExport}>导出备份</Text>
-                  <Text className='settings-backup-btn' onClick={handlePickBackup}>导入备份</Text>
+                  <button type='button' className='backup-button backup-button--export' onClick={handleExport}>匯出備份</button>
+                  <button type='button' className='backup-button' onClick={handlePickBackup}>匯入備份</button>
                 </View>
 
                 {pendingBackup ? (
                   <View>
                     <Text className='settings-notice'>
-                      将用备份中的 {pendingBackup.records.length} 条账目覆盖当前的 {listRecords().length} 条账目及记账设置。
+                      將以備份中的 {pendingBackup.records.length} 筆帳目覆蓋目前的 {listRecords().length} 筆帳目及記帳設定。
                     </Text>
                     <View className='settings-backup-actions'>
                       <Text className='settings-backup-btn' onClick={() => setPendingBackup(null)}>取消</Text>
                       <Text className='settings-backup-btn settings-backup-btn-danger' onClick={handleConfirmImport}>
-                        覆盖导入
+                        覆蓋匯入
                       </Text>
                     </View>
                   </View>
@@ -315,6 +315,6 @@ export default function Index() {
   const refreshLedger = useCallback(() => setBackupRevision((revision) => revision + 1), [])
 
   if (!storeReady) return <View />
-  // 覆盖导入后重建首页内容，从内存账本读取完整快照，也清掉旧账目的编辑状态。
+  // 覆蓋匯入后重建首页内容，从内存账本读取完整快照，也清掉旧账目的编辑状态。
   return <HomeScreen key={backupRevision} onBackupImported={refreshLedger} />
 }
