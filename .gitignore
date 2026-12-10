@@ -5,3 +5,6 @@ node_modules/
 .swc/
 .DS_Store
 vibe_images/
+*.jks
+*.keystore
+*.p12

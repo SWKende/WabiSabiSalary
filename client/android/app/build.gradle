@@ -1,5 +1,8 @@
 apply plugin: 'com.android.application'
 
+def androidVersionCode = providers.environmentVariable('ANDROID_VERSION_CODE').orElse('1').get().toInteger()
+def releaseKeystorePath = providers.environmentVariable('ANDROID_KEYSTORE_PATH').orNull
+
 android {
     namespace = "com.swkende.salaryclock"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -7,8 +10,8 @@ android {
         applicationId "com.swkende.salaryclock"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode androidVersionCode
+        versionName(androidVersionCode == 1 ? "1.0" : "1.0.${androidVersionCode}")
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,8 +19,20 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        release {
+            if (releaseKeystorePath) {
+                storeFile file(releaseKeystorePath)
+                storeType 'PKCS12'
+                storePassword providers.environmentVariable('KEYSTORE_PASSWORD').get()
+                keyAlias providers.environmentVariable('KEY_ALIAS').get()
+                keyPassword providers.environmentVariable('KEY_PASSWORD').get()
+            }
+        }
+    }
     buildTypes {
         release {
+            signingConfig signingConfigs.release
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

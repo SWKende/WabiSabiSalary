@@ -101,7 +101,9 @@ npm run test:store                   # 只跑存储层测试
 
 ### 方式 A：云端构建（推荐，本机不需要 Android 环境）
 
-推送到 GitHub 后，Actions 会自动跑 `verify → apk`；也可在 Actions 页面点 **Run workflow** 手动触发。几分钟后在运行记录的 Artifacts 里下载 `WabiSabiBookkeeping-debug-apk`，解压得到 `app-debug.apk`，传到手机安装即可。
+推送到 GitHub 的 `master` 后，Actions 会运行检查并打包。也可在 Actions 页面选择 `master`，点击 **Run workflow**。在运行记录的 Artifacts 里下载 `WabiSabiBookkeeping-release-v<版本号>`，解压后安装 `app-release.apk`。
+
+Release 包的 `versionCode` 使用 Actions 运行编号加 2。重新运行同一条记录保留原版本号。工作流从仓库的 Actions Secrets 读取 `KEYSTORE_BASE64`、`KEYSTORE_PASSWORD`、`KEY_ALIAS` 和 `KEY_PASSWORD`，用同一份 PKCS#12 密钥签名，并在上传前校验证书指纹、包名和版本号。请安全备份密钥和密码，后续构建需要使用同一份密钥。
 
 ### 方式 B：本机构建
 
@@ -121,9 +123,9 @@ cd client && npm run build:android && npm run android:install
 
 改了前端代码后必须重新 `cap sync`，否则安卓工程里还是旧的 web 产物（`npm run build:android` 已包含这一步）。
 
-### 关于安装提示
+### 从旧版 debug APK 迁移
 
-debug 包未签名上架，安装时系统会提示「来自未知来源」，允许即可。要做成可长期使用的 release 包，需要自己的 keystore：生成后把 `KEYSTORE_BASE64`、`KEYSTORE_PASSWORD`、`KEY_ALIAS`、`KEY_PASSWORD` 配到仓库 Secrets，并在 `client/android/app/build.gradle` 里接上 `signingConfigs`。
+第一次安装固定签名的 Release 包时，手机上的旧版 debug 包如果签名不同，需要先在旧版「記帳設定」里匯出備份并确认文件已保存，再卸载旧版。安装 Release 包后匯入備份。之后可直接安装 GitHub Actions 生成的新版 Release 包，账目会保留。
 
 ## 三、数据与备份
 

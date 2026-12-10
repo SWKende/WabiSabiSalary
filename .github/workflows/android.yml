@@ -1,6 +1,6 @@
 name: Android APK
 
-# 云端出包：验证（类型 / 样式守卫 / 测试）通过后构建 debug APK。
+# master 验证通过后构建固定签名的 Release APK。
 # 产物在 Actions 运行页的 Artifacts 里下载，直接装到手机上。
 
 on:
@@ -45,9 +45,12 @@ jobs:
         run: npm test --workspace client
 
   apk:
-    name: 构建 debug APK
+    name: 构建签名 Release APK
     needs: verify
+    if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
 
@@ -72,16 +75,52 @@ jobs:
       - name: 构建 H5 产物并同步进安卓工程
         run: npm run build:android --workspace client
 
-      - name: Gradle assembleDebug
+      - name: 设置版本号
         run: |
-          cd client/android
-          chmod +x gradlew
-          ./gradlew --no-daemon assembleDebug
+          # 1 是旧版，2 留给首次本地测试包。重跑同一个 workflow 保留原版本号。
+          echo "ANDROID_VERSION_CODE=$((GITHUB_RUN_NUMBER + 2))" >> "$GITHUB_ENV"
+
+      - name: 构建并验证签名 APK
+        working-directory: client/android
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          SIGNING_CERT_SHA256: a8a25692d357abbef58e78b909e5c5a10889a08cb565bef469d47db3ebbfb1bd
+        run: |
+          if [[ -z "$KEYSTORE_BASE64" || -z "$KEYSTORE_PASSWORD" || -z "$KEY_ALIAS" || -z "$KEY_PASSWORD" ]]; then
+            echo "::error::Android release signing secrets are missing"
+            exit 1
+          fi
+
+          umask 077
+          export ANDROID_KEYSTORE_PATH
+          ANDROID_KEYSTORE_PATH=$(mktemp "$RUNNER_TEMP/android-signing.XXXXXX")
+          trap 'rm -f -- "$ANDROID_KEYSTORE_PATH"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
+          unset KEYSTORE_BASE64
+
+          bash gradlew --no-daemon assembleRelease
+
+          apk=app/build/outputs/apk/release/app-release.apk
+          build_tools="$ANDROID_HOME/build-tools/36.0.0"
+          cert_info=$("$build_tools/apksigner" verify --print-certs "$apk")
+          printf '%s\n' "$cert_info"
+          if ! grep -Fxq "Signer #1 certificate SHA-256 digest: $SIGNING_CERT_SHA256" <<< "$cert_info"; then
+            echo "::error::APK signing certificate differs from the pinned release certificate"
+            exit 1
+          fi
+          manifest=$("$build_tools/aapt" dump badging "$apk")
+          if [[ "$manifest" != "package: name='com.swkende.salaryclock' versionCode='$ANDROID_VERSION_CODE' "* ]]; then
+            echo "::error::Unexpected APK package name or version code"
+            exit 1
+          fi
 
       - name: 上传 APK
         uses: actions/upload-artifact@v4
         with:
-          name: WabiSabiBookkeeping-debug-apk
-          path: client/android/app/build/outputs/apk/debug/app-debug.apk
+          name: WabiSabiBookkeeping-release-v${{ env.ANDROID_VERSION_CODE }}
+          path: client/android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
