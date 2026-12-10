@@ -904,6 +904,7 @@
 .day-sheet-body {
   box-sizing: border-box;
   min-height: 100%;
+  overflow: clip;
   padding-bottom: calc(#{$sp-5} + var(--safe-area-bottom));
   background: $color-bg-page;
   border-radius: $radius-sm $radius-sm 0 0;
@@ -911,11 +912,22 @@
 
 .day-sheet-heading {
   position: sticky;
-  top: 0;
+  top: max(0px, calc(var(--safe-area-top) - #{$sp-3}));
   z-index: 1;
-  padding: max(#{$sp-3}, var(--safe-area-top)) $sp-6 0;
+  padding: $sp-3 $sp-6 0;
   border-radius: inherit;
   background: $color-bg-page;
+
+  // Cover the status bar area once the header sticks. The sheet clips this
+  // background at its rounded top edge while it is still lower on screen.
+  &::before {
+    content: '';
+    position: absolute;
+    inset: auto 0 100%;
+    height: var(--safe-area-top);
+    background: inherit;
+    pointer-events: none;
+  }
 }
 
 .day-sheet-grip {
