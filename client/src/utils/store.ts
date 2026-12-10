@@ -31,6 +31,11 @@ export interface BookkeepingRecord {
   time: string
 }
 
+function normalizeCategory(record: BookkeepingRecord): BookkeepingRecord {
+  if (record.type !== 'expense' || record.category !== '数码') return record
+  return { ...record, category: '數碼', note: record.note === record.category ? '數碼' : record.note }
+}
+
 /** 兼容旧数据：早期记录可能缺 type，按分类推断 */
 function normalizeRecord(raw: Partial<BookkeepingRecord> & { id?: string; category?: string }): BookkeepingRecord | null {
   if (!raw || typeof raw !== 'object') return null
@@ -42,14 +47,14 @@ function normalizeRecord(raw: Partial<BookkeepingRecord> & { id?: string; catego
       : category === '收入' || category === '収入'
         ? 'income'
         : 'expense'
-  return {
+  return normalizeCategory({
     id,
     type,
     amount: typeof raw.amount === 'string' ? raw.amount : String(raw.amount ?? '0'),
     note: typeof raw.note === 'string' ? raw.note : '',
     category,
     time: typeof raw.time === 'string' ? raw.time : '',
-  }
+  })
 }
 
 function createId(): string {
@@ -74,14 +79,14 @@ function recordToRow(record: BookkeepingRecord, createdAt: string): EntryRow {
 }
 
 function rowToRecord(row: EntryRow): BookkeepingRecord {
-  return {
+  return normalizeCategory({
     id: row.id,
     type: row.type === 'income' ? 'income' : 'expense',
     amount: String(row.amount),
     note: row.note ?? '',
     category: row.category,
     time: row.occurred_at,
-  }
+  })
 }
 
 const LEGACY_ENTRY_KEY = 'bookkeeping_records'
@@ -252,7 +257,7 @@ const DEFAULT_OPEN_TIMEOUT_MS = 4000
 
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(`本地库打开超时（${ms}ms）`)), ms)
+    const timer = setTimeout(() => reject(new Error(`開啟本機資料庫逾時（${ms}ms）`)), ms)
     promise.then(
       (value) => {
         clearTimeout(timer)
@@ -281,7 +286,7 @@ export function subscribeStoreReady(listener: () => void): () => void {
 
 function enqueueWrite(label: string, task: () => Promise<void>): void {
   writeTail = writeTail.then(task).catch((err) => {
-    console.warn(`[store] ${label} 落库失败`, err)
+    console.warn(`[store] ${label} 寫入資料庫失敗`, err)
   })
 }
 
@@ -350,7 +355,7 @@ export function bootstrapStore(options: {
       if (existingEntries.length === 0 && existingMeta.length === 0) {
         const moved = await migrateFromStorage(active)
         if (moved.entries > 0 || moved.meta > 0) {
-          console.log(`[store] 已从本地 storage 迁移 记账 ${moved.entries} 条 / 配置 ${moved.meta} 项`)
+          console.log(`[store] 已從本機 storage 遷移 ${moved.entries} 筆帳目及 ${moved.meta} 項設定`)
         }
       }
     }
@@ -375,7 +380,7 @@ export function bootstrapStore(options: {
       active = await withTimeout(openAndLoad(), timeoutMs)
     } catch (err) {
       degradeReason = summarizeError(err)
-      console.warn('[store] 本地库打开失败或超时，降级到 storage 驱动', err)
+      console.warn('[store] 開啟本機資料庫失敗或逾時，改用 storage', err)
       active = createTaroStorageBackend()
       await active.init()
       const metaRows = await active.loadAllMeta()
@@ -437,7 +442,7 @@ export function getRecord(id: string): BookkeepingRecord | null {
 /** 新增记录：同步返回带 id 的记录，异步落库 */
 export function addRecord(input: Omit<BookkeepingRecord, 'id'> & { id?: string }): BookkeepingRecord {
   const record = normalizeRecord(input as Partial<BookkeepingRecord>)
-  if (!record) throw new Error('[store] addRecord 需要合法记录')
+  if (!record) throw new Error('[store] addRecord 需要有效的紀錄')
   entryCache = [record, ...entryCache.filter((r) => r.id !== record.id)]
   createdAtCache.set(record.id, nowIso())
   if (backend) {

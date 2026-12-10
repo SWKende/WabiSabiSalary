@@ -71,14 +71,15 @@ describe('从记账首页导入备份', () => {
     }))
 
     act(() => app.render(createElement(Index)))
-    expect(container.textContent).toContain('导入前的账目')
+    expect(container.querySelector('.recent-records-entry')?.textContent).toContain('1 筆')
     expect(container.textContent).toContain('近 7 日')
 
-    act(() => container.querySelector<HTMLElement>('[aria-label="记账设置"]')?.click())
+    act(() => container.querySelector<HTMLElement>('[aria-label="記帳設定"]')?.click())
     await act(async () => textElement('匯入備份').click())
     await act(async () => textElement('覆蓋匯入').click())
 
-    expect(container.textContent).toContain('从备份恢复的午餐')
+    act(() => container.querySelector<HTMLElement>('.recent-records-entry')!.click())
+    expect(container.querySelector('dialog')?.textContent).toContain('从备份恢复的午餐')
     expect(container.textContent).not.toContain('导入前的账目')
     expect(container.querySelector('.summary-value')?.textContent).toBe('-38.50')
     expect(container.textContent).not.toContain('近 7 日')

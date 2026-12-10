@@ -1,3 +1,4 @@
+import './utils/entrySheetHistory'
 import { PropsWithChildren } from 'react'
 import { View } from '@tarojs/components'
 import './app.scss'

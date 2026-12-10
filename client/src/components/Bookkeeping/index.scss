@@ -443,6 +443,7 @@
 
 .chart-bars {
   flex: 1;
+  min-width: 0;
   display: flex;
   justify-content: space-between;
   align-items: flex-end;
@@ -461,6 +462,18 @@
 }
 
 .chart-bar-col {
+  // Taro 會改寫 button 標籤選擇器。只用 class，讓原生按鈕也能套用圖表樣式。
+  appearance: none;
+  box-sizing: border-box;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -535,17 +548,6 @@
 
 // 记录列表
 .records-section {
-  .records-title {
-    display: block;
-    font-size: $font-caption-sm;
-    color: $color-text-placeholder;
-    letter-spacing: 4px;
-    margin-bottom: $sp-4;
-    padding-left: $sp-1;
-    font-family: 'Noto Serif SC', serif;
-    font-weight: 400;
-  }
-
   .record-filter {
     display: flex;
     overflow-x: auto;
@@ -700,107 +702,273 @@
   }
 }
 
-.record-confirm-overlay {
+.ledger-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: $sp-3;
+  margin-bottom: $sp-8;
+}
+
+.ledger-shortcut {
+  @include ledger.chart-heading;
+  display: flex;
+  align-items: center;
+  gap: $sp-2;
+  padding: $sp-5 $sp-4;
+  border: 1px solid $color-divider-subtle;
+  border-radius: $radius-2;
+  background: $color-bg-page;
+  cursor: pointer;
+
+  > span:first-child { margin-right: auto; }
+  &:active { background: $color-bg-surface-soft; }
+}
+
+.recent-records-count {
+  font-size: $font-caption-sm;
+  letter-spacing: 0;
+  color: $color-text-secondary;
+}
+
+.shortcut-chevron {
+  flex: none;
+  width: $sp-3;
+  height: $sp-3;
+  border-top: 1px solid $color-text-secondary;
+  border-right: 1px solid $color-text-secondary;
+  transform: rotate(45deg);
+}
+
+.record-inline-confirm {
+  display: flex;
+  align-items: center;
+  gap: $sp-3;
+  padding: $sp-4;
+  margin-bottom: $sp-3;
+  border: 1px solid $color-divider-subtle;
+  font-size: $font-body-sm;
+
+  > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+
+  :where(button) {
+    min-height: $input-height-lg;
+    padding: 0 $sp-3;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    color: $color-text-secondary;
+    cursor: pointer;
+  }
+
+  .record-remove { color: $color-state-danger; }
+}
+
+.chart-bars::after, .chart-empty, .monthly-bar-value {
+  pointer-events: none;
+}
+
+.day-summary, .day-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $sp-4;
+}
+
+.search-toggle { justify-self: end; }
+
+.search-toggle, .day-sheet-back {
+  display: grid;
+  place-items: center;
+  min-width: $sp-16;
+  min-height: $sp-16;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  font: inherit;
+  font-size: $font-caption-md;
+  color: $color-text-secondary;
+  cursor: pointer;
+}
+
+.search-icon {
+  display: block;
+  position: relative;
+  width: $sp-5;
+  height: $sp-5;
+  border: 2px solid currentcolor;
+  border-radius: $radius-full;
+
+  &::after {
+    content: '';
+    position: absolute;
+    top: 87%;
+    left: 85%;
+    width: $sp-3;
+    height: 2px;
+    background: currentcolor;
+    transform: rotate(45deg);
+    transform-origin: left;
+  }
+}
+
+.record-search {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  margin: $sp-2 0 $sp-6;
+  height: $input-height-md;
+  box-sizing: border-box;
+  padding-left: $sp-4;
+  gap: $sp-4;
+  background: $palette-alpha-sand-20;
+  border-bottom: 1px solid $color-divider-subtle;
+  border-radius: $radius-xs $radius-xs 0 0;
+  color: $color-text-secondary;
+
+  &:focus-within { border-bottom-color: $color-brand-primary-strong; }
+  .search-icon { flex: none; }
+}
+
+.record-search-input {
+  appearance: none;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: $color-text-primary;
+  font: inherit;
+  font-size: $font-body-sm;
+  outline: none;
+
+  &::placeholder { color: $color-text-secondary; }
+  &::-webkit-search-cancel-button { appearance: none; }
+}
+
+.record-search-clear {
+  flex: none;
+  min-height: $input-height-md;
+  min-width: $input-height-md;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: $color-text-secondary;
+  font: inherit;
+  font-size: $font-heading-md;
+  cursor: pointer;
+}
+
+.record-match-count, .day-entry small, .day-summary {
+  color: $color-text-secondary;
+  font-size: $font-caption-sm;
+}
+
+.record-match-count { margin: $sp-4 0; }
+
+.day-sheet {
   position: fixed;
   inset: 0;
-  z-index: 400;
-  background: $palette-alpha-ink-30;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: $sp-8;
-  animation: recordConfirmFadeIn 0.25s ease;
   box-sizing: border-box;
-}
-
-@keyframes recordConfirmFadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-.record-confirm-dialog {
+  margin: auto;
+  padding: 0;
   width: 100%;
-  max-width: 560px;
-  background: $color-bg-page;
-  border: 1px solid $color-divider-subtle;
-  border-radius: $radius-sm;
-  padding: $sp-8;
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  gap: $sp-3;
-  animation: recordConfirmZoomIn 0.25s ease;
-  box-shadow: 0 16px 40px $color-divider-subtle;
-}
-
-@keyframes recordConfirmZoomIn {
-  from {
-    opacity: 0;
-    transform: translateY(12px) scale(0.98);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-.record-confirm-title {
-  font-size: $font-body-lg;
+  max-width: 750PX;
+  height: 100vh;
+  height: 100dvh;
+  max-height: none;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
   color: $color-text-primary;
   font-family: 'Noto Serif SC', serif;
-  letter-spacing: 3px;
+
+  &::backdrop { background: $palette-alpha-ink-30; }
+  .income { color: $color-state-success; }
+  .expense { color: $color-state-danger; }
 }
 
-.record-confirm-desc {
-  font-size: $font-heading-lg;
-  color: $color-text-secondary;
-  font-family: 'Noto Serif SC', serif;
-  line-height: 1.6;
+// One native scroller moves the sheet up first, then scrolls the entries beneath its header.
+.day-sheet-scroll {
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar { display: none; }
 }
 
-.record-confirm-meta {
-  font-size: $font-heading-md;
-  color: $color-text-placeholder;
-  font-family: 'Noto Serif SC', serif;  line-height: 1.6;
+.day-sheet-gap { height: calc(100% / 3); }
+
+.day-sheet-body {
+  box-sizing: border-box;
+  min-height: 100%;
+  padding-bottom: calc(#{$sp-5} + var(--safe-area-bottom));
+  background: $color-bg-page;
+  border-radius: $radius-sm $radius-sm 0 0;
 }
 
-.record-confirm-actions {
-  display: flex;
-  gap: $sp-4;
-  margin-top: $sp-3;
+.day-sheet-heading {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: max(#{$sp-3}, var(--safe-area-top)) $sp-6 0;
+  border-radius: inherit;
+  background: $color-bg-page;
 }
 
-.record-confirm-btn {
-  flex: 1;
-  height: $input-height-lg;
-  display: flex;
+.day-sheet-grip {
+  width: $sp-12;
+  height: $sp-1;
+  margin: 0 auto $sp-2;
+  border-radius: $radius-full;
+  background: $color-divider-subtle;
+}
+
+.day-sheet-nav {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  justify-content: center;
-  border-radius: $radius-2;
-  border: 1px solid $color-divider-subtle;
-  transition: all 0.2s ease;
-
-  &.is-cancel {
-    background: transparent;
-  }
-
-  &.is-danger {
-    background: $color-text-primary;
-
-    .record-confirm-btn-text {
-      color: $color-bg-page;
-    }
-  }
-
-  &:active {
-    opacity: 0.85;
-  }
 }
 
-.record-confirm-btn-text {
-  font-size: $font-caption-sm;
-  color: $color-text-secondary;
-  font-family: 'Noto Serif SC', serif;
+.day-sheet-title {
+  margin: 0;
+  font-size: $font-body-lg;
+  font-weight: 500;
   letter-spacing: 2px;
-  line-height: 1;
+}
+
+.day-sheet-back {
+  justify-self: start;
+  width: $input-height-lg;
+  min-height: $input-height-lg;
+
+  span {
+    width: $sp-4;
+    height: $sp-4;
+    border-bottom: 1px solid currentcolor;
+    border-left: 1px solid currentcolor;
+    transform: rotate(45deg);
+  }
+
+  &:active { background: $palette-alpha-sand-30; }
+}
+.day-entries { padding: 0 $sp-6; }
+
+.day-summary {
+  padding: $sp-2 0 $sp-5;
+  border-bottom: 1px solid $color-divider-subtle;
+
+  strong { @include ledger.amount; }
+}
+
+.day-entry {
+  font-size: $font-body-sm;
+  padding: $sp-4 0;
+
+  & + & { border-top: 1px solid $color-divider-subtle; }
+  > div { min-width: 0; overflow-wrap: anywhere; }
+  > span { white-space: nowrap; }
+  small { display: block; margin-top: $sp-1; }
 }

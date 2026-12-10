@@ -1,1 +1,5 @@
-// 留空,后续可注入全局 stub。当前阶段不需要。
+// jsdom lacks the native dialog methods used by the H5/WebView sheets.
+if (typeof HTMLDialogElement !== 'undefined' && !HTMLDialogElement.prototype.showModal) {
+  HTMLDialogElement.prototype.showModal = function () { this.open = true }
+  HTMLDialogElement.prototype.close = function () { this.open = false }
+}

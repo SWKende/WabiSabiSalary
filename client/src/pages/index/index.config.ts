@@ -1,4 +1,4 @@
 export default definePageConfig({
   navigationStyle: 'custom',
-  navigationBarTitleText: '记账'
+  navigationBarTitleText: '記帳'
 })

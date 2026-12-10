@@ -61,7 +61,13 @@ describe('记账首页', () => {
       act(() => app.render(createElement(Index)))
       const scroller = container.querySelector<HTMLElement>('.page-scroll')!
       scroller.scrollTop = 500
-      act(() => container.querySelector<HTMLElement>('.record-item')!.click())
+      expect(container.querySelector('.record-item')).toBeNull()
+      act(() => container.querySelector<HTMLElement>('.recent-records-entry')!.click())
+      await act(async () => {
+        container.querySelector<HTMLElement>('.record-item')!.click()
+        await vi.waitFor(() => expect(window.history.state?.ledgerSheet).toBeUndefined())
+      })
+      expect(container.querySelector('dialog')).toBeNull()
 
       expect(scroller.scrollTop).toBe(500)
       nextFrame!(0)

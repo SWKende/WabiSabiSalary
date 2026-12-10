@@ -170,7 +170,7 @@ function HomeScreen({ onBackupImported }: { onBackupImported: () => void }) {
         />
       </ScrollView>
 
-      <View className='fab-btn' onClick={openBkSettings} aria-label='记账设置'>
+      <View className='fab-btn' onClick={openBkSettings} aria-label='記帳設定'>
         <Text className='fab-icon'>⚙</Text>
       </View>
 
@@ -190,18 +190,6 @@ function HomeScreen({ onBackupImported }: { onBackupImported: () => void }) {
             </View>
 
             <View className='settings-body'>
-              <button
-                type='button'
-                className='settings-statistics-entry'
-                onClick={() => {
-                  if (importingBackup.current) return
-                  setShowBkSettings(false)
-                  void Taro.navigateTo({ url: '/pages/expense-statistics/index' })
-                }}
-              >
-                收支統計 <span aria-hidden='true'>›</span>
-              </button>
-
               <View className='settings-section'>
                 <Text className='settings-section-title'>圖表顯示</Text>
 

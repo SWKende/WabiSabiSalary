@@ -107,7 +107,7 @@ export function createSqlBackend(executor: SqlExecutor): PersistBackend {
       const created = new Set(rows.map((r) => r.name))
       const missing = REQUIRED_TABLES.filter((t) => !created.has(t))
       if (missing.length > 0) {
-        throw new Error(`建表后自检失败，本地库缺少 ${missing.join(' / ')}`)
+        throw new Error(`建立資料表後檢查失敗，本機資料庫缺少 ${missing.join(' / ')}`)
       }
     },
     async loadAllMeta() {

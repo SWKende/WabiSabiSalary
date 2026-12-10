@@ -6,9 +6,10 @@ import './index.scss'
 
 interface MonthlyBarChartProps {
   records: BookkeepingRecord[]
+  onSelectDay: (date: string, type: BookkeepingRecord['type']) => void
 }
 
-export default function MonthlyBarChart({ records }: MonthlyBarChartProps) {
+export default function MonthlyBarChart({ records, onSelectDay }: MonthlyBarChartProps) {
   const [chartType, setChartType] = useState<'expense' | 'income'>('expense')
 
   const chartData = useMemo(() => {
@@ -76,7 +77,9 @@ export default function MonthlyBarChart({ records }: MonthlyBarChartProps) {
 
         <View className='chart-bars monthly-bars'>
           {chartData.days.map((day, index) => (
-            <View key={day.day} className='chart-bar-col monthly-bar-col'>
+            <button key={day.day} type='button' className='chart-bar-col monthly-bar-col'
+              aria-label={`${day.dateStr} ${chartType === 'expense' ? '支出' : '收入'}明細`}
+              onClick={() => onSelectDay(day.dateStr, chartType)}>
               <Text className={`bar-value monthly-bar-value ${index < chartData.daysInMonth / 2 ? 'align-start' : 'align-end'}`}>
                 {index === chartData.maxValueIndex ? day.total.toFixed(0) : ''}
               </Text>
@@ -89,7 +92,7 @@ export default function MonthlyBarChart({ records }: MonthlyBarChartProps) {
                 />
               </View>
               <Text className='bar-label monthly-bar-label'>{day.showLabel ? day.day : ''}</Text>
-            </View>
+            </button>
           ))}
 
           {allZero && (

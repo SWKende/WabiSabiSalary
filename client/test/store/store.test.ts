@@ -176,6 +176,21 @@ describe('writeJSON / readJSON', () => {
 })
 
 describe('记账 CRUD', () => {
+  it('舊版數碼分類與新版合併，保留自訂備註', async () => {
+    const time = '2026-12-10 12:00:00'
+    const { backend } = createFakeBackend({ entries: [{
+      id: 'old', type: 'expense', amount: 20, category: '数码', note: '数码',
+      occurred_at: time, created_at: time, updated_at: time,
+    }] })
+    await bootstrapStore({ backend })
+    addRecord({ type: 'expense', amount: '5', category: '数码', note: '买数码配件', time })
+    addRecord({ type: 'expense', amount: '3', category: '數碼', note: '', time })
+    expect(new Set(listRecords().map(record => record.category))).toEqual(new Set(['數碼']))
+    expect(getRecord('old')?.note).toBe('數碼')
+    expect(listRecords().map(record => record.note)).toContain('买数码配件')
+    await flushStore()
+  })
+
   it('addRecord 立即进内存并异步落库', async () => {
     await bootstrapStore()
     const created = addRecord({ type: 'expense', amount: '28', note: '咖啡', category: '餐飲', time: '2026-10-11 10:00:00' })

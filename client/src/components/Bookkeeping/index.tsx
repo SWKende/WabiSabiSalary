@@ -2,9 +2,13 @@ import { View, Text, Input, ScrollView } from '@tarojs/components'
 import { useState, useMemo, useRef, useCallback, useEffect, memo } from 'react'
 import Taro from '@tarojs/taro'
 import MonthlyBarChart from '../MonthlyBarChart'
+import { closeSheet, openDay, openRecentRecords, openStatistics, useEntrySheet } from '../../utils/entrySheetHistory'
+import RecentRecordsSheet from './RecentRecordsSheet'
+import StatisticsSheet from './StatisticsSheet'
+import DayEntriesSheet from './DayEntriesSheet'
 import MonthlyPieChart from '../MonthlyPieChart'
 import { BOOKKEEPING_CATEGORIES } from '../../constants/bookkeeping'
-import { createRecordTime, formatLocalDate, formatRecordTime, isRecordInMonth, isRecordOnDate } from '../../utils/format'
+import { createRecordTime, formatLocalDate, isRecordInMonth, isRecordOnDate } from '../../utils/format'
 import { addRecord, listRecords, removeRecord, updateRecord, type BookkeepingRecord } from '../../utils/store'
 import './index.scss'
 
@@ -17,10 +21,6 @@ export interface BookkeepingSettings {
   showMonthlyPie: boolean
 }
 
-/** 「最近記錄」筛选里的「全部」项 */
-const RECORD_FILTER_ALL = '全部'
-/** 「最近記錄」每页条数 */
-const RECORD_PAGE_SIZE = 20
 const EDIT_SCROLL_DURATION_MS = 220
 
 // 记账页面组件
@@ -69,59 +69,12 @@ function BookkeepingPageInner({
     }
   }, [])
 
-  const [recordPendingDelete, setRecordPendingDelete] = useState<BookkeepingRecord | null>(null)
+  const pendingEdit = useRef<BookkeepingRecord | null>(null)
   const [activeType, setActiveType] = useState<'expense' | 'income'>('expense')
   const [category, setCategory] = useState(BOOKKEEPING_CATEGORIES.expense[0])
   const [records, setRecords] = useState<BookkeepingRecord[]>(() => listRecords())
 
-  // 「最近記錄」分类筛选，默认全部
-  const [recordFilter, setRecordFilter] = useState<string>(RECORD_FILTER_ALL)
-  // 分页：一次显示多少条，滚到底再追加一页
-  const [visibleCount, setVisibleCount] = useState<number>(RECORD_PAGE_SIZE)
-
-  const recordCategories = useMemo(() => {
-    const categories = new Map<string, Pick<BookkeepingRecord, 'category' | 'type'>>()
-    for (const { category, type } of records) {
-      categories.set(`${type}:${category}`, { category, type })
-    }
-    return categories
-  }, [records])
-
-  // 选中的分类被删空后自动退回「全部」，避免停在一个空列表上
-  const selectedCategory = recordCategories.get(recordFilter)
-
-  const visibleRecords = useMemo(
-    () =>
-      selectedCategory
-        ? records.filter((record) => record.type === selectedCategory.type && record.category === selectedCategory.category)
-        : records,
-    [records, selectedCategory],
-  )
-
-  const shownRecords = visibleRecords.slice(0, visibleCount)
-  const hasMore = visibleRecords.length > visibleCount
-
-  // 滚动到底附近就追加一页。
-  // 不用 IntersectionObserver：它依赖页面可见，后台/隐藏状态下不派发回调，
-  // 出问题时会静默失效；监听滚动容器的 scroll 事件在哪都能验。
-  useEffect(() => {
-    if (!hasMore) return
-    // Taro 的 View 不透传 ref，只能按类名取这个哨兵（页面里只有这一个列表）
-    const marker = document.querySelector('.record-load-more')
-    const scroller = marker?.closest('.page-scroll') as HTMLElement | null
-    if (!scroller) return
-
-    const check = () => {
-      const distanceToBottom = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight
-      if (distanceToBottom < 240) {
-        setVisibleCount((count) => count + RECORD_PAGE_SIZE)
-      }
-    }
-    scroller.addEventListener('scroll', check, { passive: true })
-    // 绑定监听时可能已经在底部，那种情况不会有新的 scroll 事件，先自检一次
-    check()
-    return () => scroller.removeEventListener('scroll', check)
-  }, [hasMore, visibleCount, visibleRecords.length])
+  const sheet = useEntrySheet()
 
   const handleTypeSwitch = (type: 'expense' | 'income') => {
     setActiveType(type)
@@ -138,8 +91,11 @@ function BookkeepingPageInner({
   }
 
   // 编辑：把选中的记录回填到首页顶部的表单。
-  const startEdit = (record: BookkeepingRecord, target: unknown) => {
-    const scroller = target instanceof HTMLElement ? target.closest<HTMLElement>('.page-scroll') : null
+  useEffect(() => {
+    const record = pendingEdit.current
+    if (sheet || !record) return
+    pendingEdit.current = null
+    const scroller = document.querySelector<HTMLElement>('.page-scroll')
 
     setEditingRecord(record)
     setAmount(record.amount)
@@ -165,7 +121,7 @@ function BookkeepingPageInner({
       }
       editScrollFrame.current = requestAnimationFrame(step)
     })
-  }
+  }, [sheet, openForm])
 
   const handleSubmit = () => {
     if (!amount) return
@@ -195,21 +151,7 @@ function BookkeepingPageInner({
   const handleDelete = (id: string) => {
     removeRecord(id)
     setRecords(listRecords())
-  }
-
-  const openDeleteConfirm = (record: BookkeepingRecord) => {
-    setRecordPendingDelete(record)
-  }
-
-  const closeDeleteConfirm = () => {
-    setRecordPendingDelete(null)
-  }
-
-  const confirmDelete = () => {
-    if (!recordPendingDelete) return
-    handleDelete(recordPendingDelete.id)
-    setRecordPendingDelete(null)
-    Taro.showToast({ title: '已删除', icon: 'success' })
+    Taro.showToast({ title: '已刪除', icon: 'success' })
   }
 
   const monthTotal = useMemo(() => {
@@ -357,6 +299,18 @@ function BookkeepingPageInner({
         </View>
       )}
 
+      <div className='ledger-shortcuts'>
+        <button type='button' className='ledger-shortcut recent-records-entry' aria-haspopup='dialog' onClick={openRecentRecords}>
+          <span>最近記錄</span>
+          <span className='recent-records-count'>{records.length} 筆</span>
+          <i className='shortcut-chevron' aria-hidden='true' />
+        </button>
+        <button type='button' className='ledger-shortcut' aria-haspopup='dialog' onClick={openStatistics}>
+          <span>收支統計</span>
+          <i className='shortcut-chevron' aria-hidden='true' />
+        </button>
+      </div>
+
       {/* 近7日柱状图 */}
       {bkSettings.showWeeklyBar && (
       <View className='chart-section'>
@@ -385,8 +339,10 @@ function BookkeepingPageInner({
             <Text className='y-label'>0</Text>
           </View>
           <View className='chart-bars'>
-            {chartData.days.map((day, i) => (
-              <View key={i} className='chart-bar-col'>
+            {chartData.days.map((day) => (
+              <button key={day.date} type='button' className='chart-bar-col'
+                aria-label={`${day.date} ${chartType === 'expense' ? '支出' : '收入'}明細`}
+                onClick={() => openDay(day.date, chartType)}>
                 <View className='bar-track'>
                   <View className='bar-stack'>
                     <Text className='bar-value'>{day.total > 0 ? day.total.toFixed(0) : ''}</Text>
@@ -399,7 +355,7 @@ function BookkeepingPageInner({
                   </View>
                 </View>
                 <Text className='bar-label'>{day.label}</Text>
-              </View>
+              </button>
             ))}
             {chartData.days.every((d) => d.total === 0) && (
               <View className='chart-empty'>
@@ -412,96 +368,23 @@ function BookkeepingPageInner({
       )}
 
       {/* 月度柱状图 */}
-      {bkSettings.showMonthlyBar && <MonthlyBarChart records={records} />}
+      {bkSettings.showMonthlyBar && <MonthlyBarChart records={records} onSelectDay={openDay} />}
 
       {/* 月度饼状图 */}
       {bkSettings.showMonthlyPie && <MonthlyPieChart records={records} />}
 
-      {records.length > 0 && (
-        <View className='records-section'>
-          <Text className='records-title'>最近記錄</Text>
-          <div className='record-filter' role='group' aria-label='最近記錄分類'>
-            <button type='button' className='record-tag' aria-pressed={!selectedCategory}
-              onClick={() => {
-                setRecordFilter(RECORD_FILTER_ALL)
-                setVisibleCount(RECORD_PAGE_SIZE)
-              }}
-            >全部</button>
-            {Array.from(recordCategories, ([key, option]) => (
-              <button
-                key={key}
-                type='button'
-                className={`record-tag ${option.type}`}
-                aria-label={`${option.type === 'expense' ? '支出' : '收入'}：${option.category}`}
-                aria-pressed={recordFilter === key}
-                onClick={() => {
-                  setRecordFilter(key)
-                  setVisibleCount(RECORD_PAGE_SIZE)
-                }}
-              >
-                {option.category}
-              </button>
-            ))}
-          </div>
-          {shownRecords.map((record) => (
-            <View key={record.id} className='record-item' onClick={(event) => startEdit(record, event.currentTarget)}>
-              <View className='record-left'>
-                <View className='record-category-badge'>
-                  <Text className='record-category'>{record.category}</Text>
-                </View>
-                <View className='record-info'>
-                  <Text className='record-note'>{record.note}</Text>
-                  <Text className='record-time'>{formatRecordTime(record.time)}</Text>
-                </View>
-              </View>
-              <View className='record-right'>
-                <Text className={`record-amount ${record.type === 'income' ? 'positive' : 'negative'}`}>
-                  {record.type === 'income' ? '+' : '-'}¥{record.amount}
-                </Text>
-                <View
-                  className='record-delete'
-                  onClick={(event) => {
-                    event.stopPropagation()
-                    openDeleteConfirm(record)
-                  }}
-                >
-                  <Text className='record-delete-icon'>×</Text>
-                </View>
-              </View>
-            </View>
-          ))}
-
-          {hasMore && (
-            <View
-              className='record-load-more'
-              onClick={() => setVisibleCount((count) => count + RECORD_PAGE_SIZE)}
-            >
-              <Text className='record-load-more-text'>下滑加載更多</Text>
-            </View>
-          )}
-        </View>
+      {sheet?.kind === 'statistics' && <StatisticsSheet records={records} onDismiss={closeSheet} />}
+      {sheet?.kind === 'recent' && (
+        <RecentRecordsSheet records={records} onDismiss={closeSheet} onDelete={handleDelete}
+          onEdit={(record) => {
+            pendingEdit.current = record
+            closeSheet()
+          }} />
       )}
-
-      {recordPendingDelete && (
-        <View className='record-confirm-overlay' onClick={closeDeleteConfirm}>
-          <View className='record-confirm-dialog' onClick={(e) => e.stopPropagation()}>
-            <Text className='record-confirm-title'>确认删除</Text>
-            <Text className='record-confirm-desc'>
-              将删除"{recordPendingDelete.note || recordPendingDelete.category}"
-            </Text>
-            <Text className='record-confirm-meta'>
-              {recordPendingDelete.type === 'income' ? '+' : '-'}¥{recordPendingDelete.amount} · {formatRecordTime(recordPendingDelete.time)}
-            </Text>
-            <View className='record-confirm-actions'>
-              <View className='record-confirm-btn is-cancel' onClick={closeDeleteConfirm}>
-                <Text className='record-confirm-btn-text'>取消</Text>
-              </View>
-              <View className='record-confirm-btn is-danger' onClick={confirmDelete}>
-                <Text className='record-confirm-btn-text'>删除</Text>
-              </View>
-            </View>
-          </View>
-        </View>
+      {sheet?.kind === 'day' && (
+        <DayEntriesSheet date={sheet.date} type={sheet.type}
+          entries={records.filter((r) => r.type === sheet.type && isRecordOnDate(r.time, sheet.date))}
+          onDismiss={closeSheet} />
       )}
     </View>
   )

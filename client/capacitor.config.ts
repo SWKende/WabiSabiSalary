@@ -8,7 +8,7 @@ import type { CapacitorConfig } from '@capacitor/cli'
  */
 const config: CapacitorConfig = {
   appId: 'com.swkende.salaryclock',
-  appName: '记账',
+  appName: '記帳',
   webDir: 'dist',
   server: {
     androidScheme: 'https',
