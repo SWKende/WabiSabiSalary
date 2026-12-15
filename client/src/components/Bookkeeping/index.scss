@@ -724,6 +724,13 @@
   &:active { background: $color-bg-surface-soft; }
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .ledger-shortcut {
+    transition: transform $motion-duration-fast $motion-easing-out;
+    &:active { transform: scale(0.98); }
+  }
+}
+
 .recent-records-count {
   font-size: $font-caption-sm;
   letter-spacing: 0;
@@ -811,6 +818,26 @@
   }
 }
 
+.record-search-row {
+  height: 0;
+  overflow: hidden;
+  opacity: 0;
+  visibility: hidden;
+
+  &.is-open {
+    height: calc(#{$input-height-md} + #{$sp-2} + #{$sp-6});
+    opacity: 1;
+    visibility: visible;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition: height $motion-duration-base $motion-easing-out, opacity $motion-duration-fast ease-out,
+      visibility 0s linear $motion-duration-fast;
+
+    &.is-open { transition-delay: 0s; }
+  }
+}
+
 .record-search {
   display: flex;
   align-items: center;
@@ -878,7 +905,9 @@
   height: 100vh;
   height: 100dvh;
   max-height: none;
-  overflow: hidden;
+
+  // showModal focuses the scroller. Prevent focus scrolling from cancelling its slide.
+  overflow: clip;
   border: 0;
   background: transparent;
   color: $color-text-primary;
@@ -887,6 +916,48 @@
   &::backdrop { background: $palette-alpha-ink-30; }
   .income { color: $color-state-success; }
   .expense { color: $color-state-danger; }
+}
+
+// Move the viewport, not the potentially very long list inside it.
+@media (prefers-reduced-motion: no-preference) {
+  .day-sheet {
+    &::backdrop {
+      opacity: 0;
+      transition: opacity $motion-duration-base ease-out;
+    }
+
+    .day-sheet-scroll {
+      transform: translateY(100%);
+      transition: transform $motion-duration-base cubic-bezier(0.4, 0, 0.8, 0.6);
+    }
+
+    .sheet-row[data-reveal] {
+      opacity: 0;
+      transform: translateY($sp-3);
+    }
+
+    &:not(.is-visible) .sheet-row[data-reveal='shown'] {
+      transition: opacity $motion-duration-fast ease-in, transform $motion-duration-base ease-in;
+      transition-delay: calc(var(--row-delay, 0ms) * 0.15);
+    }
+
+    &.is-visible {
+      &::backdrop { opacity: 1; }
+      .day-sheet-scroll {
+        transform: none;
+        transition: transform $motion-duration-slow $motion-easing-out;
+      }
+
+      .sheet-row[data-reveal='shown'] {
+        opacity: 1;
+        transform: none;
+        transition: opacity $motion-duration-base ease-out, transform $motion-duration-base $motion-easing-out;
+        transition-delay: var(--row-delay, 0ms);
+
+        &:focus-within { transition: none; }
+      }
+    }
+  }
 }
 
 // One native scroller moves the sheet up first, then scrolls the entries beneath its header.
@@ -902,6 +973,8 @@
 .day-sheet-gap { height: calc(100% / 3); }
 
 .day-sheet-body {
+  --sheet-heading-top: max(0px, calc(var(--safe-area-top) - #{$sp-3}));
+
   box-sizing: border-box;
   min-height: 100%;
   overflow: clip;
@@ -912,8 +985,8 @@
 
 .day-sheet-heading {
   position: sticky;
-  top: max(0px, calc(var(--safe-area-top) - #{$sp-3}));
-  z-index: 1;
+  top: var(--sheet-heading-top);
+  z-index: 2;
   padding: $sp-3 $sp-6 0;
   border-radius: inherit;
   background: $color-bg-page;

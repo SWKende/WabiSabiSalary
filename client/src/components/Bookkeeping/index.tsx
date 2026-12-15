@@ -74,7 +74,15 @@ function BookkeepingPageInner({
   const [category, setCategory] = useState(BOOKKEEPING_CATEGORIES.expense[0])
   const [records, setRecords] = useState<BookkeepingRecord[]>(() => listRecords())
 
-  const sheet = useEntrySheet()
+  const activeSheet = useEntrySheet()
+  // Keep the contents (and scroll position) until the closing transition ends.
+  const [lastSheet, setLastSheet] = useState(activeSheet)
+  const sheet = activeSheet ?? lastSheet
+  useEffect(() => {
+    if (activeSheet) setLastSheet(activeSheet)
+  }, [activeSheet])
+  const finishExit = useCallback(() => setLastSheet(null), [])
+  const sheetControls = { onDismiss: closeSheet, onExited: activeSheet ? undefined : finishExit }
 
   const handleTypeSwitch = (type: 'expense' | 'income') => {
     setActiveType(type)
@@ -373,9 +381,9 @@ function BookkeepingPageInner({
       {/* 月度饼状图 */}
       {bkSettings.showMonthlyPie && <MonthlyPieChart records={records} />}
 
-      {sheet?.kind === 'statistics' && <StatisticsSheet records={records} onDismiss={closeSheet} />}
+      {sheet?.kind === 'statistics' && <StatisticsSheet records={records} {...sheetControls} />}
       {sheet?.kind === 'recent' && (
-        <RecentRecordsSheet records={records} onDismiss={closeSheet} onDelete={handleDelete}
+        <RecentRecordsSheet records={records} {...sheetControls} onDelete={handleDelete}
           onEdit={(record) => {
             pendingEdit.current = record
             closeSheet()
@@ -384,7 +392,7 @@ function BookkeepingPageInner({
       {sheet?.kind === 'day' && (
         <DayEntriesSheet date={sheet.date} type={sheet.type}
           entries={records.filter((r) => r.type === sheet.type && isRecordOnDate(r.time, sheet.date))}
-          onDismiss={closeSheet} />
+          {...sheetControls} />
       )}
     </View>
   )

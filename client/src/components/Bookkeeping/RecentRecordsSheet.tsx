@@ -1,22 +1,21 @@
 import { View, Text } from '@tarojs/components'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { formatRecordTime } from '../../utils/format'
 import type { BookkeepingRecord } from '../../utils/store'
-import EntrySheet from './EntrySheet'
+import EntrySheet, { type SheetControls } from './EntrySheet'
 
 /** 「最近記錄」筛选里的「全部」项 */
 const RECORD_FILTER_ALL = '全部'
 /** 「最近記錄」每页条数 */
 const RECORD_PAGE_SIZE = 20
 
-interface Props {
+interface Props extends SheetControls {
   records: BookkeepingRecord[]
   onEdit: (record: BookkeepingRecord) => void
   onDelete: (id: string) => void
-  onDismiss: () => void
 }
 
-export default function RecentRecordsSheet({ records, onEdit, onDelete, onDismiss }: Props) {
+export default function RecentRecordsSheet({ records, onEdit, onDelete, ...controls }: Props) {
   const [deleteId, setDeleteId] = useState<string | null>(null)
   // 「最近記錄」分类筛选，默认全部
   const [recordFilter, setRecordFilter] = useState<string>(RECORD_FILTER_ALL)
@@ -28,6 +27,10 @@ export default function RecentRecordsSheet({ records, onEdit, onDelete, onDismis
 
   const inputRef = useRef<HTMLInputElement>(null)
   const toggleRef = useRef<HTMLButtonElement>(null)
+
+  useLayoutEffect(() => {
+    if (searchOpen) inputRef.current?.focus({ preventScroll: true })
+  }, [searchOpen])
 
   function changeQuery(value: string) {
     setQuery(value)
@@ -88,7 +91,7 @@ export default function RecentRecordsSheet({ records, onEdit, onDelete, onDismis
   }, [hasMore, visibleCount, visibleRecords.length])
 
   return (
-    <EntrySheet title='最近記錄' backLabel='關閉最近記錄' onDismiss={onDismiss}
+    <EntrySheet title='最近記錄' backLabel='關閉最近記錄' {...controls}
       action={
         <button ref={toggleRef} type='button' className='search-toggle'
           aria-label={searchOpen ? '取消' : '搜尋帳目'} aria-expanded={searchOpen}
@@ -98,7 +101,7 @@ export default function RecentRecordsSheet({ records, onEdit, onDelete, onDismis
       }
       headerContent={
         <div className='records-section'>
-          {searchOpen && (
+          <div className={`record-search-row${searchOpen ? ' is-open' : ''}`}>
             <form className='record-search' role='search' aria-label='搜尋帳目'
               onSubmit={(event) => { event.preventDefault(); inputRef.current?.blur() }}
               onKeyDown={(event) => {
@@ -108,7 +111,7 @@ export default function RecentRecordsSheet({ records, onEdit, onDelete, onDismis
                 }
               }}>
               <span className='search-icon' aria-hidden='true' />
-              <input ref={inputRef} className='record-search-input' type='search' autoFocus
+              <input ref={inputRef} className='record-search-input' type='search'
                 enterKeyHint='search' autoComplete='off' aria-label='搜尋備註或金額' placeholder='搜尋備註或金額'
                 value={query} onInput={(event) => changeQuery(event.currentTarget.value)} />
               {query && (
@@ -116,7 +119,7 @@ export default function RecentRecordsSheet({ records, onEdit, onDelete, onDismis
                   onClick={() => { changeQuery(''); inputRef.current?.focus() }}>×</button>
               )}
             </form>
-          )}
+          </div>
           <div className='record-filter' role='group' aria-label='最近記錄分類'>
             <button type='button' className='record-tag' aria-pressed={!selectedCategory}
               onClick={() => {
@@ -157,7 +160,7 @@ export default function RecentRecordsSheet({ records, onEdit, onDelete, onDismis
             }}>刪除</button>
           </div>
         ) : (
-          <View key={record.id} className='record-item' onClick={() => onEdit(record)}>
+          <View key={record.id} className='record-item sheet-row' onClick={() => onEdit(record)}>
             <View className='record-left'>
               <View className='record-category-badge'>
                 <Text className='record-category'>{record.category}</Text>

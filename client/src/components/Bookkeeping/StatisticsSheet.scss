@@ -1,9 +1,11 @@
 @use '../../styles/variables' as *;
 @use '../../styles/components/ledger';
 
-.expense-statistics {
+.expense-content {
   padding: 0 $sp-6;
+}
 
+.expense-statistics {
   // Taro 会改写标签选择器，原生控件用 :where() 保留。
   :where(button, select, input) {
     min-height: $btn-height-sm;
@@ -48,12 +50,13 @@
   transform: translateY(20%) rotate(225deg);
 }
 
-.expense-filters, .expense-results {
+.expense-filters {
   padding: $sp-4 0;
 }
 
 .expense-results {
-  border-top: 1px solid $color-divider-subtle;
+  padding-bottom: $sp-4;
+  overflow-anchor: none;
 }
 
 .expense-period {
@@ -125,8 +128,30 @@
 }
 
 .expense-types {
-  display: flex;
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
   align-items: center;
+
+  &::after {
+    content: '';
+    position: absolute;
+    bottom: $sp-2;
+    left: $sp-5;
+    width: calc(50% - 2 * #{$sp-5});
+    height: $sp-1;
+    background: $color-brand-primary-strong;
+    pointer-events: none;
+  }
+
+  &[data-type='income']::after {
+    transform: translateX(calc(100% + 2 * #{$sp-5}));
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    &::after { transition: transform $motion-duration-base $motion-easing-out; }
+    :where(button) { transition: color $motion-duration-fast ease-out; }
+  }
 
   :where(button) {
     position: relative;
@@ -144,16 +169,6 @@
     &[aria-pressed='true'] {
       color: $color-text-primary;
       font-weight: 600;
-
-      &::after {
-        content: '';
-        position: absolute;
-        right: $sp-5;
-        bottom: $sp-2;
-        left: $sp-5;
-        height: $sp-1;
-        background: $color-brand-primary-strong;
-      }
     }
   }
 }
@@ -257,7 +272,8 @@
   justify-content: space-between;
   align-items: baseline;
   gap: $sp-2 $sp-4;
-  padding-bottom: $sp-5;
+  padding: $sp-4 0 $sp-5;
+  border-block: 1px solid $color-divider-subtle;
 
   h2 {
     margin: 0;
@@ -273,7 +289,6 @@
 }
 
 .expense-empty, .expense-breakdown-title {
-  border-top: 1px solid $color-divider-subtle;
   color: $color-text-tertiary;
   font-size: $font-caption-sm;
 }
@@ -306,6 +321,10 @@
   & + & { border-top: 1px solid $color-divider-subtle; }
 
   .expense-category-button {
+    position: sticky;
+    top: calc(var(--sheet-heading-top) + var(--sheet-heading-height, 0px));
+    z-index: 1;
+    background: $color-bg-page;
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, auto) auto;
     align-items: center;

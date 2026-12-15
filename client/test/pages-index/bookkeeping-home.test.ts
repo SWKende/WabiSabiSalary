@@ -63,10 +63,27 @@ describe('记账首页', () => {
       scroller.scrollTop = 500
       expect(container.querySelector('.record-item')).toBeNull()
       act(() => container.querySelector<HTMLElement>('.recent-records-entry')!.click())
+      const sheet = container.querySelector<HTMLDialogElement>('dialog')!
+      const sheetScroll = sheet.querySelector<HTMLElement>('.day-sheet-scroll')!
+      expect(sheet.classList.contains('is-visible')).toBe(true)
+      // jsdom has no CSS transitions. Simulate the browser's pending slide only
+      // when motion is enabled; otherwise editing should start immediately.
+      let finishSlide!: () => void
+      const finished = new Promise<void>((resolve) => { finishSlide = resolve })
+      Object.defineProperty(sheetScroll, 'getAnimations', {
+        value: () => reduceMotion ? [] : [{ finished }],
+      })
       await act(async () => {
         container.querySelector<HTMLElement>('.record-item')!.click()
         await vi.waitFor(() => expect(window.history.state?.ledgerSheet).toBeUndefined())
       })
+      if (!reduceMotion) {
+        expect(sheet.open).toBe(true)
+        expect(sheet.classList.contains('is-visible')).toBe(false)
+        expect(sheetScroll.inert).toBe(true)
+        expect(container.querySelector('.bookkeeping-form')).toBeNull()
+        await act(async () => finishSlide())
+      }
       expect(container.querySelector('dialog')).toBeNull()
 
       expect(scroller.scrollTop).toBe(500)
