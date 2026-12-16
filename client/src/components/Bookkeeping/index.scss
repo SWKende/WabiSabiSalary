@@ -735,6 +735,114 @@
   font-size: $font-caption-sm;
   letter-spacing: 0;
   color: $color-text-secondary;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.recent-count-window {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: bottom;
+}
+
+.recent-count-wheel {
+  display: block;
+  position: relative;
+}
+
+.recent-count-previous {
+  position: absolute;
+  bottom: 100%;
+  right: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .recent-records-entry.is-added {
+    animation: recentRecordAdded 820ms ease-out;
+
+    .recent-count-wheel {
+      animation: recentCountRoll 420ms $motion-easing-emphasized $motion-duration-fast backwards;
+    }
+  }
+}
+
+.income-confetti {
+  position: fixed;
+  inset: 0;
+  z-index: $z-index-toast;
+  overflow: hidden;
+  pointer-events: none;
+  animation: confettiFade 1900ms linear forwards;
+
+  > i {
+    position: absolute;
+    top: 80%;
+    left: 0;
+    color: $color-brand-primary-strong;
+    animation: confettiDrift var(--flight) cubic-bezier(0.12, 0.6, 0.28, 1) var(--delay) both;
+
+    &:nth-child(even) { left: 100%; }
+    &:nth-child(3n + 1) { color: $color-state-success; }
+    &:nth-child(3n + 2) { color: $color-state-danger; }
+
+    &::before {
+      content: '';
+      display: block;
+      width: $sp-3;
+      height: $sp-5;
+      border-radius: $radius-2;
+      background: currentcolor;
+      animation: confettiArc var(--flight) linear var(--delay) both;
+    }
+
+    &:nth-child(4n)::before {
+      height: $sp-3;
+      border-radius: $radius-full;
+    }
+
+    &:nth-child(5n)::before {
+      width: $sp-6;
+      height: $sp-6;
+      background: $color-brand-primary;
+      clip-path: polygon(50% 0, 62% 37%, 100% 50%, 62% 63%, 50% 100%, 38% 63%, 0 50%, 38% 37%);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) { display: none; }
+}
+
+@keyframes confettiFade {
+  0%, 74% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes confettiDrift {
+  from { transform: translateX(0); }
+  to { transform: translateX(var(--drift)); }
+}
+
+@keyframes confettiArc {
+  0% {
+    transform: translateY(0) rotate(0) scale(0);
+    animation-timing-function: cubic-bezier(0.18, 0.64, 0.42, 1);
+  }
+  36% {
+    transform: translateY(var(--rise)) rotate(calc(var(--spin) * 0.45)) scale(1);
+    animation-timing-function: ease-in;
+  }
+  100% { transform: translateY(25vh) rotate(var(--spin)) scale(0.65); }
+}
+
+@keyframes recentRecordAdded {
+  20%, 45% {
+    background-color: $palette-sand-200;
+    border-color: $color-brand-primary;
+  }
+}
+
+@keyframes recentCountRoll {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
 }
 
 .shortcut-chevron {

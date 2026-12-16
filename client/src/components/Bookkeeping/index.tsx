@@ -1,8 +1,10 @@
 import { View, Text, Input, ScrollView } from '@tarojs/components'
-import { useState, useMemo, useRef, useCallback, useEffect, memo } from 'react'
+import { useState, useMemo, useRef, useCallback, useEffect, memo, type CSSProperties } from 'react'
+import { createPortal } from 'react-dom'
 import Taro from '@tarojs/taro'
 import MonthlyBarChart from '../MonthlyBarChart'
 import { closeSheet, openDay, openRecentRecords, openStatistics, useEntrySheet } from '../../utils/entrySheetHistory'
+import SaveNotice, { type SavedEntry } from './SaveNotice'
 import RecentRecordsSheet from './RecentRecordsSheet'
 import StatisticsSheet from './StatisticsSheet'
 import DayEntriesSheet from './DayEntriesSheet'
@@ -23,6 +25,30 @@ export interface BookkeepingSettings {
 
 const EDIT_SCROLL_DURATION_MS = 220
 
+function IncomeConfetti({ onFinish }: { onFinish: () => void }) {
+  // 左右两侧各发射一半。落点均匀分布，高度、旋转和飞行时间略有不同。
+  const [pieces] = useState(() => Array.from({ length: 88 }, (_, index) => {
+    const direction = index % 2 === 0 ? 1 : -1
+    const distance = 6 + (Math.floor(index / 2) + Math.random()) * 2.3
+    return {
+      '--drift': `${direction * distance}vw`,
+      '--rise': `-${36 + Math.random() * 54}vh`,
+      '--spin': `${direction * (360 + Math.random() * 720)}deg`,
+      '--flight': `${1400 + Math.random() * 350}ms`,
+      '--delay': `${Math.random() * 140}ms`,
+    } as CSSProperties
+  }))
+
+  return createPortal(
+    <div className='income-confetti' aria-hidden='true' onAnimationEnd={(event) => {
+      if (event.target === event.currentTarget) onFinish()
+    }}>
+      {pieces.map((style, index) => <i key={index} style={style} />)}
+    </div>,
+    document.body,
+  )
+}
+
 // 记账页面组件
 function BookkeepingPageInner({
   bkSettings,
@@ -37,6 +63,9 @@ function BookkeepingPageInner({
   const [note, setNote] = useState('')
   const [selectedDate, setSelectedDate] = useState(() => formatLocalDate(new Date()))
   const [showForm, setShowForm] = useState(false)
+  const [saveNotice, setSaveNotice] = useState<SavedEntry | null>(null)
+  const [showConfetti, setShowConfetti] = useState(false)
+  const [previousCount, setPreviousCount] = useState<number | null>(null)
   // 非空表示表单处于编辑态：提交走 updateRecord 而不是 addRecord
   const [editingRecord, setEditingRecord] = useState<BookkeepingRecord | null>(null)
   const [formAnimDone, setFormAnimDone] = useState(false)
@@ -54,6 +83,9 @@ function BookkeepingPageInner({
 
   // 重置动画状态（关闭表单后再打开时需要）
   const openForm = useCallback(() => {
+    setSaveNotice(null)
+    setPreviousCount(null)
+    setShowConfetti(false)
     setFormAnimDone(false)
     setShowForm(true)
     // setTimeout 兜底：若 onAnimationEnd 未触发，350ms 后标记完成
@@ -71,7 +103,7 @@ function BookkeepingPageInner({
 
   const pendingEdit = useRef<BookkeepingRecord | null>(null)
   const [activeType, setActiveType] = useState<'expense' | 'income'>('expense')
-  const [category, setCategory] = useState(BOOKKEEPING_CATEGORIES.expense[0])
+  const [category, setCategory] = useState<string>(BOOKKEEPING_CATEGORIES.expense[0])
   const [records, setRecords] = useState<BookkeepingRecord[]>(() => listRecords())
 
   const activeSheet = useEntrySheet()
@@ -145,6 +177,10 @@ function BookkeepingPageInner({
       updateRecord(editingRecord.id, payload)
     } else {
       addRecord(payload)
+      if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+        setPreviousCount(records.length)
+        setShowConfetti(activeType === 'income')
+      }
     }
 
     setRecords(listRecords())
@@ -153,11 +189,12 @@ function BookkeepingPageInner({
     setSelectedDate(formatLocalDate(new Date()))
     setEditingRecord(null)
     setShowForm(false)
-    Taro.showToast({ title: editingRecord ? '已更新' : '已記錄', icon: 'success' })
+    setSaveNotice({ category, message: editingRecord ? '已更新' : '已記錄' })
   }
 
   const handleDelete = (id: string) => {
     removeRecord(id)
+    setPreviousCount(null)
     setRecords(listRecords())
     Taro.showToast({ title: '已刪除', icon: 'success' })
   }
@@ -308,9 +345,20 @@ function BookkeepingPageInner({
       )}
 
       <div className='ledger-shortcuts'>
-        <button type='button' className='ledger-shortcut recent-records-entry' aria-haspopup='dialog' onClick={openRecentRecords}>
+        <button type='button' className={`ledger-shortcut recent-records-entry${previousCount !== null ? ' is-added' : ''}`}
+          aria-haspopup='dialog' onClick={openRecentRecords}
+          onAnimationEnd={(event) => {
+            if (event.target === event.currentTarget) setPreviousCount(null)
+          }}>
           <span>最近記錄</span>
-          <span className='recent-records-count'>{records.length} 筆</span>
+          <span className='recent-records-count' aria-live='polite' aria-atomic='true'>
+            <span className='recent-count-window'>
+              <span className='recent-count-wheel'>
+                {previousCount !== null && <span className='recent-count-previous' aria-hidden='true'>{previousCount}</span>}
+                {records.length}
+              </span>
+            </span> 筆
+          </span>
           <i className='shortcut-chevron' aria-hidden='true' />
         </button>
         <button type='button' className='ledger-shortcut' aria-haspopup='dialog' onClick={openStatistics}>
@@ -381,6 +429,8 @@ function BookkeepingPageInner({
       {/* 月度饼状图 */}
       {bkSettings.showMonthlyPie && <MonthlyPieChart records={records} />}
 
+      {showConfetti && <IncomeConfetti onFinish={() => setShowConfetti(false)} />}
+      {saveNotice && <SaveNotice {...saveNotice} onFinish={() => setSaveNotice(null)} />}
       {sheet?.kind === 'statistics' && <StatisticsSheet records={records} {...sheetControls} />}
       {sheet?.kind === 'recent' && (
         <RecentRecordsSheet records={records} {...sheetControls} onDelete={handleDelete}

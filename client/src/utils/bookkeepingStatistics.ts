@@ -18,7 +18,7 @@ function categoryName(record: BookkeepingRecord): string {
 }
 
 export function getStatisticsCategories(records: readonly BookkeepingRecord[], type: RecordType): string[] {
-  const categories = new Set(BOOKKEEPING_CATEGORIES[type])
+  const categories = new Set<string>(BOOKKEEPING_CATEGORIES[type])
   for (const record of records) {
     if (record.type === type) categories.add(categoryName(record))
   }
