@@ -8,15 +8,17 @@ interface DaySelection {
 }
 
 type EntrySheetSelection = DaySelection | { kind: 'recent' | 'statistics' }
+type LedgerSelection = EntrySheetSelection | { kind: 'settings' }
 
-function readSelection(state: History['state']): EntrySheetSelection | null {
+function readSelection(state: History['state']): LedgerSelection | null {
+  if (state?.ledgerTab === 'settings') return { kind: 'settings' }
   return state?.ledgerSheet ?? (state?.ledgerDay ? { ...state.ledgerDay, kind: 'day' } : null)
 }
 
 let selection = typeof window === 'undefined' ? null : readSelection(window.history.state)
 const listeners = new Set<() => void>()
 
-function publish(next: EntrySheetSelection | null) {
+function publish(next: LedgerSelection | null) {
   selection = next
   listeners.forEach((listener) => listener())
 }
@@ -38,7 +40,21 @@ function subscribe(listener: () => void) {
 }
 
 export function useEntrySheet() {
-  return useSyncExternalStore(subscribe, () => selection, () => null)
+  return useSyncExternalStore(subscribe, () => selection?.kind === 'settings' ? null : selection, () => null)
+}
+
+// Give Android Back the same effect as selecting the home tab.
+export function useSettingsTab() {
+  return useSyncExternalStore(subscribe, () => selection?.kind === 'settings', () => false)
+}
+
+export function selectSettingsTab(settings: boolean) {
+  if (settings && !selection) {
+    window.history.pushState({ ...window.history.state, ledgerTab: 'settings' }, '')
+    publish({ kind: 'settings' })
+  } else if (!settings && selection?.kind === 'settings') {
+    window.history.back()
+  }
 }
 
 function openSheet(next: EntrySheetSelection) {

@@ -1,4 +1,5 @@
 @use '../../styles/variables' as *;
+@use '../../styles/components/ledger';
 
 .save-notice {
   --notice-lift: calc(var(--safe-area-bottom, 0px) + #{$sp-8});
@@ -16,8 +17,6 @@
   align-items: center;
   justify-content: center;
   padding: $sp-4 0 $sp-6;
-  background: $color-bg-surface-soft;
-  box-shadow: 0 6PX 18PX -5PX #44332124;
   color: $color-text-primary;
   font: 500 #{$font-body-md}/1.5 'Noto Serif SC', serif;
   text-shadow: 0 0 3PX white, 0 0 8PX #fff8e8;
@@ -25,37 +24,10 @@
   text-indent: .15em;
   animation: saveNoticeSlide 2400ms $motion-easing-standard both;
 
-  // Keep the live chart aligned with the rest of the page. A displacement
-  // filter on the whole backdrop can mirror content from outside the panel.
-  @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
-    background:
-      radial-gradient(ellipse 29% 89% at 50% 73%, #fff9eeeb, #fff9eeb0 37%, transparent 98%),
-      linear-gradient(130deg, #ffffff62, #c3cfde4a 45%, #f8e7d85c 75%, #ffffff91);
-    backdrop-filter: blur(2.6PX) saturate(148%);
-  }
-
-  // Let the reflections fade out before the corners to avoid a continuous rim.
-  &::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    background:
-      radial-gradient(ellipse 34% 6PX at 34% 0%, #ffffffd9, transparent),
-      radial-gradient(ellipse 30% 6PX at 70% 100%, #fffdf5bf, transparent),
-      radial-gradient(ellipse 5PX 32% at 0% 32%, #f5fcff99, transparent),
-      radial-gradient(ellipse 5PX 30% at 100% 68%, #fff9eb99, transparent);
-  }
+  @include ledger.notice-glass;
 
   @media (prefers-reduced-motion: reduce) {
     animation-name: saveNoticeFade;
-  }
-
-  @media (prefers-reduced-transparency: reduce) {
-    background: $color-bg-surface-soft;
-    backdrop-filter: none;
-
-    &::before { display: none; }
   }
 }
 

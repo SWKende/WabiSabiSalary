@@ -5,6 +5,7 @@
 
 .bookkeeping-page {
   position: relative;
+  overflow-x: clip;
   z-index: 1;
   padding: 0 $sp-5 $sp-16;
   box-sizing: border-box;
@@ -51,8 +52,12 @@
 
 // 记账表单卡片
 .bookkeeping-form {
+  position: relative;
+  z-index: 2;
   margin-bottom: $sp-8;
   animation: formFadeIn 0.3s ease forwards;
+
+  @media (prefers-reduced-motion: reduce) { animation: none; }
 
   // 动画播完后移除 animation，防止 Taro setData 触发重播
   &.is-anim-done {
@@ -65,6 +70,14 @@
     border-radius: $radius-2;
     padding: $sp-8 $sp-6;
     position: relative;
+  }
+
+  .filing-paper {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+    pointer-events: none;
+    filter: drop-shadow(0 $sp-2 $sp-3 $palette-alpha-ink-15);
   }
 
   .form-close-btn {
@@ -345,7 +358,20 @@
   background: $color-bg-page;
   border: 1px solid $color-divider-subtle;
   border-radius: $radius-2;
-  transition: all 0.3s ease;
+  transition: transform $motion-duration-fast ease, background-color $motion-duration-fast ease;
+
+  &.is-away {
+    position: absolute;
+    left: $sp-5;
+    right: $sp-5;
+    visibility: hidden;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    &.is-returning {
+      animation: penSpringBack 540ms both;
+    }
+  }
 
   &:active {
     transform: scale(0.97);
@@ -719,15 +745,24 @@
   border-radius: $radius-2;
   background: $color-bg-page;
   cursor: pointer;
+  touch-action: manipulation;
+  animation: var(--save-feedback, none), var(--tap-feedback, none);
 
   > span:first-child { margin-right: auto; }
-  &:active { background: $color-bg-surface-soft; }
-}
 
-@media (prefers-reduced-motion: no-preference) {
-  .ledger-shortcut {
-    transition: transform $motion-duration-fast $motion-easing-out;
-    &:active { transform: scale(0.98); }
+  @media (prefers-reduced-motion: no-preference) {
+    --shortcut-press: translateY(1PX) scale(0.96);
+  }
+
+  &:active {
+    background-color: $palette-sand-200;
+    transform: var(--shortcut-press, none);
+  }
+
+  // A quick tap can end before WebView paints :active. Hold the pressed frame
+  // as the sheet opens without interrupting the count animation.
+  &[aria-expanded='true'] {
+    --tap-feedback: shortcutPress #{$motion-duration-base} #{$motion-easing-out};
   }
 }
 
@@ -758,11 +793,18 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .recent-records-entry.is-added {
-    animation: recentRecordAdded 820ms ease-out;
+    --save-feedback: recent-record-added 820ms ease-out;
 
     .recent-count-wheel {
       animation: recentCountRoll 420ms $motion-easing-emphasized $motion-duration-fast backwards;
     }
+  }
+}
+
+@keyframes shortcutPress {
+  0%, 40% {
+    background-color: $palette-sand-200;
+    transform: var(--shortcut-press, none);
   }
 }
 
@@ -833,7 +875,21 @@
   100% { transform: translateY(25vh) rotate(var(--spin)) scale(0.65); }
 }
 
-@keyframes recentRecordAdded {
+@keyframes penSpringBack {
+  0% {
+    transform: translateX(110%);
+    animation-timing-function: cubic-bezier(0.24, 0.65, 0.32, 1);
+  }
+  53% { transform: translateX(-3.5%) scaleX(0.975) scaleY(1.04); }
+  73% { transform: translateX(1.6%) scaleX(1.01); }
+  88% { transform: translateX(-0.5%); }
+  100% { transform: none; }
+}
+
+@keyframes recent-record-added {
+  12% { transform: scale(0.96); }
+  29% { transform: scale(1.018); }
+  48% { transform: scale(1); }
   20%, 45% {
     background-color: $palette-sand-200;
     border-color: $color-brand-primary;

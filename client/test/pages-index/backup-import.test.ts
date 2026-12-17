@@ -78,6 +78,11 @@ describe('从记账首页导入备份', () => {
     await act(async () => textElement('匯入備份').click())
     await act(async () => textElement('覆蓋匯入').click())
 
+    expect(container.querySelector('#settings-tab')?.getAttribute('aria-selected')).toBe('true')
+    await act(async () => {
+      container.querySelector<HTMLElement>('#home-tab')!.click()
+      await vi.waitFor(() => expect(window.history.state?.ledgerTab).toBeUndefined())
+    })
     act(() => container.querySelector<HTMLElement>('.recent-records-entry')!.click())
     expect(container.querySelector('dialog')?.textContent).toContain('从备份恢复的午餐')
     expect(container.textContent).not.toContain('导入前的账目')

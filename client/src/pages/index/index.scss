@@ -5,168 +5,80 @@
   display: flex;
   flex-direction: column;
   height: 100vh;
+  height: 100dvh;
+
+  // Keep a floor for WebViews that report zero despite a gesture handle.
+  --tabs-inset: max(var(--safe-area-bottom, 0PX), env(safe-area-inset-bottom, 0PX));
+  --tabs-bottom: max(28PX, calc(var(--tabs-inset) + 20PX));
+  --tabs-height: 58PX;
   padding-top: var(--nav-top-gap);
   box-sizing: border-box;
 
   @include ledger.paper-surface;
 }
 
-// overflow 必须自己声明：@tarojs/components 给 scroll-view 写 overflow 的那条
-// `.taro-scroll-view__scroll-y` 规则在本项目产物里根本没被注入，
-// 只靠 `scrollY` 属性会得到 overflow:visible，超出的内容被 .bookkeeping-app-root 裁掉且无法滚到。
-.page-scroll {
+.ledger-track {
+  display: grid;
+  grid-template-columns: 100% 100%;
+  grid-template-rows: minmax(0, 1fr);
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
+  transform: translateX(0);
+
+  &[data-settings='true'] { transform: translateX(-100%); }
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition: transform 390ms cubic-bezier(0.32, 0.02, 0.12, 1);
+  }
+}
+
+.page-scroll {
+  min-width: 0;
+  overflow: hidden auto;
   -webkit-overflow-scrolling: touch;
-  padding-bottom: var(--scroll-bottom-gap);
+  padding-bottom: calc(var(--tabs-bottom) + var(--tabs-height) + #{$sp-6});
+  scroll-padding-bottom: calc(var(--tabs-bottom) + var(--tabs-height));
 }
 
-// 浮动设置按钮 — 侘寂石纽
-.fab-btn {
-  position: fixed;
-  right: 28px;
-  bottom: calc(48px + var(--safe-area-bottom));
-  z-index: 100;
-  width: 72px;
-  height: 72px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: $color-bg-page;
-  border: 1px solid $color-divider-subtle;
-  box-shadow: 0 2px 12px $color-divider-subtle;
-  transition: all 0.3s ease;
-
-  &:active {
-    transform: scale(0.95);
-    background: $palette-sand-300;
-  }
-
-  .fab-icon {
-    font-size: $font-heading-lg;
-    color: $color-text-secondary;
-    line-height: 1;
-  }
-}
-
-// 设置面板遮罩
-.settings-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 200;
-  background: $color-divider-subtle;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  animation: overlayFadeIn 0.3s ease;
-}
-
-@keyframes overlayFadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-@keyframes overlayFadeOut {
-  from { opacity: 1; }
-  to { opacity: 0; }
-}
-
-.settings-overlay.closing {
-  animation: overlayFadeOut 0.28s ease forwards;
-}
-
-// 设置面板 — 卷轴从底部展开
 .settings-panel {
-  width: 100%;
-  max-height: 92vh;
-  background: $color-bg-page;
-  border-top: 1px solid $color-divider-subtle;
-  border-radius: $radius-sm $radius-sm 0 0;
-  animation: panelSlideUp 0.35s ease;
-  display: flex;
-  flex-direction: column;
-  padding-bottom: calc(#{$sp-5} + var(--safe-area-bottom));
+  padding-inline: $sp-5;
 }
 
-@keyframes panelSlideUp {
-  from { transform: translateY(100%); }
-  to { transform: translateY(0); }
-}
-
-@keyframes panelSlideDown {
-  from { transform: translateY(0); }
-  to { transform: translateY(100%); }
-}
-
-.settings-panel.closing {
-  animation: panelSlideDown 0.28s ease forwards;
-}
-
-// 面板头部
 .settings-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: $sp-8 $sp-8 $sp-6;
-  border-bottom: 1px solid $color-divider-subtle;
-  flex-shrink: 0;
-
-  .settings-title {
-    font-size: $font-heading-md;
-    color: $color-text-primary;
-    font-weight: 500;
-    letter-spacing: 4px;
-    font-family: 'Noto Serif SC', serif;
-  }
-
-  .settings-close {
-    width: 56px;
-    height: 56px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-
-    .settings-close-text {
-      font-size: $font-heading-md;
-      color: $color-text-placeholder;
-    }
-  }
+  position: sticky;
+  top: 0;
+  z-index: $z-index-base;
+  padding: $sp-8 $sp-1 $sp-6;
+  background: $color-bg-surface-soft;
 }
 
-// 面板内容
-.settings-body {
-  padding: $sp-3 $sp-8 $sp-6;
-  flex: 1;
-  overflow-y: auto;
+.settings-title {
+  font: 500 #{$font-heading-md}/1.5 'Noto Serif SC', serif;
+  color: $color-text-primary;
+  letter-spacing: 4rpx;
 }
 
 .settings-section {
-  padding: $sp-4 0;
+  @include ledger.chart-card;
+  padding: $sp-6 $sp-6 $sp-4;
 
   .settings-section-title {
     display: block;
     font-size: $font-body-md;
-    color: $color-text-placeholder;
-    letter-spacing: 4px;
-    margin-bottom: $sp-5;
+    color: $color-text-tertiary;
+    letter-spacing: 4rpx;
+    margin-bottom: $sp-3;
     font-family: 'Noto Serif SC', serif;
     font-weight: 400;
   }
 }
 
-.settings-divider {
-  height: 1px;
-  background: $color-divider-subtle;
-  margin: $sp-1 0;
-}
-
 .settings-notice {
   display: block;
-  margin-top: $sp-2;
+  margin-top: $sp-5;
   font-size: $font-caption-sm;
   letter-spacing: 2rpx;
-  color: $color-text-placeholder;
+  color: $color-text-tertiary;
   text-align: center;
 }
 
@@ -203,7 +115,7 @@
   padding: $sp-2 $sp-3;
   font-size: $font-caption-sm;
   letter-spacing: 2rpx;
-  color: $color-text-placeholder;
+  color: $color-text-tertiary;
 
   &:active {
     opacity: 0.55;
@@ -222,7 +134,7 @@
   margin-top: $sp-2;
 }
 
-// ========== 记账设置弹窗 — 开关行 + 缩略图 ==========
+// ========== 记账设置 — 开关行 + 缩略图 ==========
 .bk-setting-row {
   display: flex;
   align-items: center;

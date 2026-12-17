@@ -1,6 +1,6 @@
-import { View, Text, ScrollView, Switch } from '@tarojs/components'
+import { View, Text, Switch } from '@tarojs/components'
 import Taro from '@tarojs/taro'
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useRef, useCallback } from 'react'
 import BookkeepingPage, { type BookkeepingSettings } from '../../components/Bookkeeping'
 import DatePicker from '../../components/DatePicker'
 import NumberKeyboard from '../../components/NumberKeyboard'
@@ -15,6 +15,8 @@ import {
 } from '../../utils/backup'
 import { exportBackupFile, pickBackupFile } from '../../utils/backupIO'
 import { useStoreReady } from '../../utils/useStoreReady'
+import { useSettingsTab } from '../../utils/entrySheetHistory'
+import LedgerTabs from './LedgerTabs'
 import './index.scss'
 
 const DEFAULT_BK_SETTINGS: BookkeepingSettings = {
@@ -28,8 +30,7 @@ function describeError(err: unknown): string {
 }
 
 function HomeScreen({ onBackupImported }: { onBackupImported: () => void }) {
-  const [showBkSettings, setShowBkSettings] = useState(false)
-  const [bkSettingsClosing, setBkSettingsClosing] = useState(false)
+  const settings = useSettingsTab()
   const [bkSettings, setBkSettings] = useState<BookkeepingSettings>(() => ({
     ...DEFAULT_BK_SETTINGS,
     ...readJSON<Partial<BookkeepingSettings>>('bookkeeping_settings', {}),
@@ -41,13 +42,6 @@ function HomeScreen({ onBackupImported }: { onBackupImported: () => void }) {
   const [datePickerValue, setDatePickerValue] = useState(() => new Date().toISOString().split('T')[0])
   const [numberKeyboardVisible, setNumberKeyboardVisible] = useState(false)
   const [numberKeyboardValue, setNumberKeyboardValue] = useState('')
-  const bkSettingsCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-
-  useEffect(() => {
-    return () => {
-      if (bkSettingsCloseTimerRef.current) clearTimeout(bkSettingsCloseTimerRef.current)
-    }
-  }, [])
 
   const openDatePicker = useCallback((value: string, onConfirm: (date: string) => void) => {
     datePickerConfirmRef.current = onConfirm
@@ -80,22 +74,6 @@ function HomeScreen({ onBackupImported }: { onBackupImported: () => void }) {
     setNumberKeyboardValue(value)
     const fn = amountKeyboardChangeRef.current
     if (fn) fn(value)
-  }, [])
-
-  const openBkSettings = useCallback(() => {
-    if (bkSettingsCloseTimerRef.current) clearTimeout(bkSettingsCloseTimerRef.current)
-    setBkSettingsClosing(false)
-    setShowBkSettings(true)
-  }, [])
-
-  const closeBkSettings = useCallback(() => {
-    const PANEL_CLOSE_MS = 280
-    if (bkSettingsCloseTimerRef.current) clearTimeout(bkSettingsCloseTimerRef.current)
-    setBkSettingsClosing(true)
-    bkSettingsCloseTimerRef.current = setTimeout(() => {
-      setShowBkSettings(false)
-      setBkSettingsClosing(false)
-    }, PANEL_CLOSE_MS)
   }, [])
 
   const toggleBkSetting = useCallback((key: keyof BookkeepingSettings) => {
@@ -162,116 +140,102 @@ function HomeScreen({ onBackupImported }: { onBackupImported: () => void }) {
 
   return (
     <View className='bookkeeping-app-root'>
-      <ScrollView scrollY className='page-scroll'>
-        <BookkeepingPage
-          bkSettings={bkSettings}
-          openDatePicker={openDatePicker}
-          openAmountKeyboard={openAmountKeyboard}
-        />
-      </ScrollView>
+      <div className='ledger-track' data-settings={settings}>
+        <div className='page-scroll' id='home-panel' role='tabpanel' aria-labelledby='home-tab'
+          aria-hidden={settings} ref={panel => { if (panel) panel.inert = settings }}>
+          <BookkeepingPage
+            bkSettings={bkSettings}
+            openDatePicker={openDatePicker}
+            openAmountKeyboard={openAmountKeyboard}
+          />
+        </div>
+        <div className='page-scroll settings-panel' id='settings-panel' role='tabpanel' aria-labelledby='settings-tab'
+          aria-hidden={!settings} ref={panel => { if (panel) panel.inert = !settings }}>
+          <View className='settings-header'>
+            <Text className='settings-title'>記帳設定</Text>
+          </View>
+          <View className='settings-body'>
+            <View className='settings-section'>
+              <Text className='settings-section-title'>圖表顯示</Text>
 
-      <View className='fab-btn' onClick={openBkSettings} aria-label='記帳設定'>
-        <Text className='fab-icon'>⚙</Text>
-      </View>
+              {/* 近7日柱状图 */}
+              <View className='bk-setting-row'>
+                <View className='mini-chart-card'>
+                  <View className='mini-bar-chart'>
+                    {[40, 70, 50, 90, 60].map((h, i) => (
+                      <View key={i} className='mini-bar' style={{ height: `${h}%` }} />
+                    ))}
+                  </View>
+                </View>
+                <Text className='bk-setting-label'>近7日柱狀圖</Text>
+                <Switch
+                  checked={bkSettings.showWeeklyBar}
+                  onChange={() => toggleBkSetting('showWeeklyBar')}
+                  color='#c8b99a'
+                />
+              </View>
 
-      {showBkSettings && (
-        <View
-          className={`settings-overlay ${bkSettingsClosing ? 'closing' : ''}`}
-          onClick={(event) => {
-            if (event.target === event.currentTarget) closeBkSettings()
-          }}
-        >
-          <View className={`settings-panel ${bkSettingsClosing ? 'closing' : ''}`}>
-            <View className='settings-header'>
-              <Text className='settings-title'>記帳設定</Text>
-              <View className='settings-close' onClick={closeBkSettings}>
-                <Text className='settings-close-text'>✕</Text>
+              {/* 月度柱状图 */}
+              <View className='bk-setting-row'>
+                <View className='mini-chart-card'>
+                  <View className='mini-bar-chart mini-bar-monthly'>
+                    {[30, 60, 45, 80, 55, 70, 40].map((h, i) => (
+                      <View key={i} className='mini-bar' style={{ height: `${h}%` }} />
+                    ))}
+                  </View>
+                </View>
+                <Text className='bk-setting-label'>月度柱狀圖</Text>
+                <Switch
+                  checked={bkSettings.showMonthlyBar}
+                  onChange={() => toggleBkSetting('showMonthlyBar')}
+                  color='#c8b99a'
+                />
+              </View>
+
+              {/* 月度饼状图 */}
+              <View className='bk-setting-row'>
+                <View className='mini-chart-card'>
+                  <View className='mini-pie-chart'>
+                    <View className='mini-pie-circle' />
+                  </View>
+                </View>
+                <Text className='bk-setting-label'>月度餅狀圖</Text>
+                <Switch
+                  checked={bkSettings.showMonthlyPie}
+                  onChange={() => toggleBkSetting('showMonthlyPie')}
+                  color='#c8b99a'
+                />
               </View>
             </View>
 
-            <View className='settings-body'>
-              <View className='settings-section'>
-                <Text className='settings-section-title'>圖表顯示</Text>
-
-                {/* 近7日柱状图 */}
-                <View className='bk-setting-row'>
-                  <View className='mini-chart-card'>
-                    <View className='mini-bar-chart'>
-                      {[40, 70, 50, 90, 60].map((h, i) => (
-                        <View key={i} className='mini-bar' style={{ height: `${h}%` }} />
-                      ))}
-                    </View>
-                  </View>
-                  <Text className='bk-setting-label'>近7日柱狀圖</Text>
-                  <Switch
-                    checked={bkSettings.showWeeklyBar}
-                    onChange={() => toggleBkSetting('showWeeklyBar')}
-                    color='#c8b99a'
-                  />
-                </View>
-
-                {/* 月度柱状图 */}
-                <View className='bk-setting-row'>
-                  <View className='mini-chart-card'>
-                    <View className='mini-bar-chart mini-bar-monthly'>
-                      {[30, 60, 45, 80, 55, 70, 40].map((h, i) => (
-                        <View key={i} className='mini-bar' style={{ height: `${h}%` }} />
-                      ))}
-                    </View>
-                  </View>
-                  <Text className='bk-setting-label'>月度柱狀圖</Text>
-                  <Switch
-                    checked={bkSettings.showMonthlyBar}
-                    onChange={() => toggleBkSetting('showMonthlyBar')}
-                    color='#c8b99a'
-                  />
-                </View>
-
-                {/* 月度饼状图 */}
-                <View className='bk-setting-row'>
-                  <View className='mini-chart-card'>
-                    <View className='mini-pie-chart'>
-                      <View className='mini-pie-circle' />
-                    </View>
-                  </View>
-                  <Text className='bk-setting-label'>月度餅狀圖</Text>
-                  <Switch
-                    checked={bkSettings.showMonthlyPie}
-                    onChange={() => toggleBkSetting('showMonthlyPie')}
-                    color='#c8b99a'
-                  />
-                </View>
+            <View className='settings-section'>
+              <Text className='settings-section-title'>資料備份</Text>
+              <View className='settings-backup'>
+                <button type='button' className='backup-button backup-button--export' onClick={handleExport}>匯出備份</button>
+                <button type='button' className='backup-button' onClick={handlePickBackup}>匯入備份</button>
               </View>
 
-              <View className='settings-divider' />
-
-              <View className='settings-section'>
-                <Text className='settings-section-title'>資料備份</Text>
-                <View className='settings-backup'>
-                  <button type='button' className='backup-button backup-button--export' onClick={handleExport}>匯出備份</button>
-                  <button type='button' className='backup-button' onClick={handlePickBackup}>匯入備份</button>
-                </View>
-
-                {pendingBackup ? (
-                  <View>
-                    <Text className='settings-notice'>
-                      將以備份中的 {pendingBackup.records.length} 筆帳目覆蓋目前的 {listRecords().length} 筆帳目及記帳設定。
+              {pendingBackup ? (
+                <View>
+                  <Text className='settings-notice'>
+                    將以備份中的 {pendingBackup.records.length} 筆帳目覆蓋目前的 {listRecords().length} 筆帳目及記帳設定。
+                  </Text>
+                  <View className='settings-backup-actions'>
+                    <Text className='settings-backup-btn' onClick={() => setPendingBackup(null)}>取消</Text>
+                    <Text className='settings-backup-btn settings-backup-btn-danger' onClick={handleConfirmImport}>
+                      覆蓋匯入
                     </Text>
-                    <View className='settings-backup-actions'>
-                      <Text className='settings-backup-btn' onClick={() => setPendingBackup(null)}>取消</Text>
-                      <Text className='settings-backup-btn settings-backup-btn-danger' onClick={handleConfirmImport}>
-                        覆蓋匯入
-                      </Text>
-                    </View>
                   </View>
-                ) : (
-                  noticeText && <Text className='settings-notice'>{noticeText}</Text>
-                )}
-              </View>
+                </View>
+              ) : (
+                noticeText && <Text className='settings-notice'>{noticeText}</Text>
+              )}
             </View>
           </View>
-        </View>
-      )}
+        </div>
+      </div>
+
+      <LedgerTabs settings={settings} />
 
       <DatePicker
         visible={datePickerVisible}

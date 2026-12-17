@@ -13,7 +13,7 @@ vi.mock('@tarojs/components', () => ({
   Text: ({ children }: PropsWithChildren) => createElement('span', null, children),
   Image: () => null,
   Input: () => null,
-  Switch: () => null,
+  Switch: ({ checked, onChange }: ComponentProps<'input'>) => createElement('input', { type: 'checkbox', checked, onChange }),
 }))
 
 vi.mock('@tarojs/taro', () => ({
@@ -29,12 +29,14 @@ vi.mock('@tarojs/taro', () => ({
 }))
 
 import Index from '../../src/pages/index'
+import SaveNotice from '../../src/components/Bookkeeping/SaveNotice'
 import Taro from '@tarojs/taro'
 import { BOOKKEEPING_CATEGORIES } from '../../src/constants/bookkeeping'
-import { __resetStore, addRecord, bootstrapStore } from '../../src/utils/store'
+import { __resetStore, addRecord, bootstrapStore, listRecords } from '../../src/utils/store'
+import * as filing from '../../src/components/Bookkeeping/fileEntry'
 
 describe('记账首页', () => {
-  it.each(['expense', 'income'] as const)('保存 %s 各分类时展示对应图标，图标动画结束不提前关闭提示', async (type) => {
+  it('新增时先保存，收纳结束才滚动笔数和弹回按钮，连点不会重复记账', async () => {
     __resetStore()
     await bootstrapStore()
     const container = document.body.appendChild(document.createElement('div'))
@@ -42,28 +44,95 @@ describe('记账首页', () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
     vi.stubGlobal('matchMedia', () => ({ matches: false }))
     const click = (selector: string) => act(() => container.querySelector<HTMLElement>(selector)!.click())
+    let land!: () => void
+    const finished = new Promise<void>(resolve => { land = resolve })
+    const dispose = vi.fn()
+    const motion = vi.spyOn(filing, 'fileEntry').mockReturnValue({ finished, dispose })
     try {
       act(() => app.render(createElement(Index)))
-      for (const category of BOOKKEEPING_CATEGORIES[type]) {
-        click('.memory-pen-btn')
-        expect(document.querySelector('.save-notice')).toBeNull()
-        if (type === 'income') click('.type-tabs .tab:last-child')
-        const chip = Array.from(container.querySelectorAll<HTMLElement>('.cat-chip'))
-          .find(el => el.textContent === category)!
-        act(() => chip.click())
-        click('.amount-display')
-        click('.nk-key')
-        click('.nk-overlay')
-        click('.submit-btn')
-        const notice = document.querySelector('.save-notice')!
-        const icon = notice.querySelector('svg[role="img"]')
-        expect(icon?.getAttribute('aria-label')).toBe(category)
-        act(() => { icon!.dispatchEvent(new Event('animationend', { bubbles: true })) })
-        expect(notice.isConnected).toBe(true)
-      }
+      click('.memory-pen-btn')
+      click('.type-tabs .tab:last-child')
+      click('.amount-display')
+      click('.nk-key')
+      click('.nk-overlay')
+      click('.submit-btn')
+      click('.submit-btn')
+      expect(listRecords()).toHaveLength(1)
+      expect(motion).toHaveBeenCalledTimes(1)
+      expect(motion).toHaveBeenCalledWith(container.querySelector('.recent-records-entry'))
+      expect(container.querySelector('.recent-records-count')?.textContent).toBe('0 筆')
+      expect(container.querySelector('.form-card')).not.toBeNull()
+      expect(document.querySelector('.save-notice, .income-confetti, .is-returning')).toBeNull()
+
+      await act(async () => land())
+      expect(dispose).toHaveBeenCalledTimes(1)
+      expect(container.querySelector('.recent-records-entry.is-added')).not.toBeNull()
+      expect(container.querySelector('.memory-pen-btn.is-returning')).not.toBeNull()
+      expect(document.querySelector('.income-confetti')).not.toBeNull()
+      click('.memory-pen-btn')
+      expect(container.querySelector('.amount-display.is-empty')).not.toBeNull()
+      expect(container.querySelector('.recent-records-count')?.textContent).toBe('1 筆')
     } finally {
       act(() => app.unmount())
       container.remove()
+      motion.mockRestore()
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('设置开关只改变图表，手动返回首页时保留表单和滚动位置', async () => {
+    __resetStore()
+    await bootstrapStore()
+    const container = document.body.appendChild(document.createElement('div'))
+    const app = createRoot(container)
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+    const click = (selector: string) => act(() => container.querySelector<HTMLElement>(selector)!.click())
+    try {
+      act(() => app.render(createElement(Index)))
+      const home = container.querySelector<HTMLElement>('#home-panel')!
+      expect(container.querySelectorAll('[role=tab] svg')).toHaveLength(2)
+      expect(container.querySelector('[role=tablist]')?.textContent).toBe('')
+      click('.memory-pen-btn')
+      click('.amount-display')
+      click('.nk-key')
+      click('.nk-overlay')
+      home.scrollTop = 53
+      click('#settings-tab')
+      expect(home.inert).toBe(true)
+      click('.bk-setting-row input')
+      expect(container.querySelector('#settings-tab')?.getAttribute('aria-selected')).toBe('true')
+      expect(container.querySelector('.settings-overlay')).toBeNull()
+      await act(async () => {
+        click('#home-tab')
+        await vi.waitFor(() => expect(window.history.state?.ledgerTab).toBeUndefined())
+      })
+      expect(home.inert).toBe(false)
+      expect(home.scrollTop).toBe(53)
+      expect(home.querySelector('.amount-display.has-value')).not.toBeNull()
+      expect(home.textContent).not.toContain('近 7 日')
+    } finally {
+      act(() => app.unmount())
+      container.remove()
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it.each(['expense', 'income'] as const)('保留的 %s 分类提示组件独立渲染图标，图标动画结束不提前关闭提示', type => {
+    const container = document.createElement('div')
+    const app = createRoot(container)
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+    const onFinish = vi.fn()
+    try {
+      for (const category of BOOKKEEPING_CATEGORIES[type]) {
+        act(() => app.render(createElement(SaveNotice, { category, message: '已記錄', onFinish })))
+        const notice = document.querySelector('.save-notice')!
+        const icon = notice.querySelector('svg[role="img"]')!
+        expect(icon.getAttribute('aria-label')).toBe(category)
+        act(() => { icon.dispatchEvent(new Event('animationend', { bubbles: true })) })
+        expect(onFinish).not.toHaveBeenCalled()
+      }
+    } finally {
+      act(() => app.unmount())
       vi.unstubAllGlobals()
     }
   })
@@ -92,22 +161,24 @@ describe('记账首页', () => {
         click('.nk-key')
         click('.nk-overlay')
         click('.submit-btn')
-        const notice = document.querySelector('body > .save-notice[role="status"]')
-        expect(notice?.textContent).toBe('已記錄')
+        expect(document.querySelector('.save-notice')).toBeNull()
         expect(Taro.showToast).not.toHaveBeenCalled()
         expect(shortcut.classList.contains('is-added')).toBe(!reduceMotion)
         expect(document.querySelector('.income-confetti') !== null).toBe(income && !reduceMotion)
         expect(shortcut.querySelector('.recent-count-previous')?.textContent)
           .toBe(reduceMotion ? undefined : String(previous))
-        act(() => { shortcut.dispatchEvent(new Event('animationend', { bubbles: true })) })
+        const finishAnimation = (animationName: string) => act(() => {
+          shortcut.dispatchEvent(Object.assign(new Event('animationend', { bubbles: true }), { animationName }))
+        })
+        finishAnimation('shortcutPress')
+        expect(shortcut.classList.contains('is-added')).toBe(!reduceMotion)
+        finishAnimation('recent-record-added')
         if (income && !reduceMotion) {
           const burst = document.querySelector<HTMLElement>('body > .income-confetti')!
           expect(burst.getAttribute('aria-hidden')).toBe('true')
           act(() => { burst.dispatchEvent(new Event('animationend', { bubbles: true })) })
         }
         expect(document.querySelector('.income-confetti')).toBeNull()
-        act(() => { notice!.dispatchEvent(new Event('animationend', { bubbles: true })) })
-        expect(document.querySelector('.save-notice')).toBeNull()
         expect(shortcut.classList.contains('is-added')).toBe(false)
         expect(shortcut.querySelector('.recent-records-count')?.textContent).toBe(`${previous + 1} 筆`)
       }
@@ -188,8 +259,8 @@ describe('记账首页', () => {
       expect(form?.textContent).toContain('更 新')
       act(() => form!.querySelector<HTMLElement>('.type-tabs .tab:last-child')!.click())
       act(() => form!.querySelector<HTMLElement>('.submit-btn')!.click())
-      expect(document.querySelector('.save-notice')?.textContent).toBe('已更新')
-      expect(document.querySelector('.save-notice svg[role="img"]')?.getAttribute('aria-label')).toBe('薪資')
+      expect(document.querySelector('.save-notice')).toBeNull()
+      expect(listRecords()[0].category).toBe('薪資')
       expect(document.querySelector('.income-confetti')).toBeNull()
       expect(container.querySelector('.recent-records-entry.is-added')).toBeNull()
       expect(container.querySelector('.recent-records-count')?.textContent).toBe('1 筆')

@@ -4,7 +4,9 @@ import { createPortal } from 'react-dom'
 import Taro from '@tarojs/taro'
 import MonthlyBarChart from '../MonthlyBarChart'
 import { closeSheet, openDay, openRecentRecords, openStatistics, useEntrySheet } from '../../utils/entrySheetHistory'
-import SaveNotice, { type SavedEntry } from './SaveNotice'
+// 暂停底部分类成功提示，保留 SaveNotice 与 SVG 动效供后续恢复。
+// import SaveNotice, { type SavedEntry } from './SaveNotice'
+import { fileEntry } from './fileEntry'
 import RecentRecordsSheet from './RecentRecordsSheet'
 import StatisticsSheet from './StatisticsSheet'
 import DayEntriesSheet from './DayEntriesSheet'
@@ -63,9 +65,11 @@ function BookkeepingPageInner({
   const [note, setNote] = useState('')
   const [selectedDate, setSelectedDate] = useState(() => formatLocalDate(new Date()))
   const [showForm, setShowForm] = useState(false)
-  const [saveNotice, setSaveNotice] = useState<SavedEntry | null>(null)
+  // const [saveNotice, setSaveNotice] = useState<SavedEntry | null>(null)
   const [showConfetti, setShowConfetti] = useState(false)
   const [previousCount, setPreviousCount] = useState<number | null>(null)
+  const recentEntry = useRef<HTMLButtonElement>(null)
+  const filing = useRef<ReturnType<typeof fileEntry>>(undefined)
   // 非空表示表单处于编辑态：提交走 updateRecord 而不是 addRecord
   const [editingRecord, setEditingRecord] = useState<BookkeepingRecord | null>(null)
   const [formAnimDone, setFormAnimDone] = useState(false)
@@ -83,7 +87,7 @@ function BookkeepingPageInner({
 
   // 重置动画状态（关闭表单后再打开时需要）
   const openForm = useCallback(() => {
-    setSaveNotice(null)
+    // setSaveNotice(null)
     setPreviousCount(null)
     setShowConfetti(false)
     setFormAnimDone(false)
@@ -92,6 +96,15 @@ function BookkeepingPageInner({
     if (formAnimTimerRef.current) clearTimeout(formAnimTimerRef.current)
     formAnimTimerRef.current = setTimeout(() => setFormAnimDone(true), 350)
   }, [])
+
+  // Hold the last frame until React removes the form, even on a slow device.
+  useEffect(() => {
+    if (!showForm) return
+    return () => {
+      filing.current?.dispose()
+      filing.current = undefined
+    }
+  }, [showForm])
 
   // 组件卸载时清理定时器
   useEffect(() => {
@@ -163,8 +176,8 @@ function BookkeepingPageInner({
     })
   }, [sheet, openForm])
 
-  const handleSubmit = () => {
-    if (!amount) return
+  const handleSubmit = async () => {
+    if (!amount || filing.current) return
 
     // 日期没改就沿用原时间点，否则编辑会把记录重置成「现在」
     const time =
@@ -178,6 +191,17 @@ function BookkeepingPageInner({
     } else {
       addRecord(payload)
       if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+        // Save immediately, but keep the filled form and old count until landing.
+        const motion = fileEntry(recentEntry.current)
+        if (motion) {
+          filing.current = motion
+          try {
+            await motion.finished
+          } catch {
+            // Interrupted animations must still reveal the saved entry.
+          }
+          if (filing.current !== motion) return
+        }
         setPreviousCount(records.length)
         setShowConfetti(activeType === 'income')
       }
@@ -189,7 +213,7 @@ function BookkeepingPageInner({
     setSelectedDate(formatLocalDate(new Date()))
     setEditingRecord(null)
     setShowForm(false)
-    setSaveNotice({ category, message: editingRecord ? '已更新' : '已記錄' })
+    // setSaveNotice({ category, message: editingRecord ? '已更新' : '已記錄' })
   }
 
   const handleDelete = (id: string) => {
@@ -245,12 +269,11 @@ function BookkeepingPageInner({
         </View>
       </View>
 
-      {/* 记忆笔按钮：常驻挂载，只用 display 隐藏。
+      {/* 记一笔按钮：常驻挂载，隐藏时保留可测量的高度。
           不要和下面的表单做三元互换 —— Taro H5 会复用同一位置的 taro-view-core，
           复用后不再把 onClick 绑回去，表单关过一次这个按钮就彻底点不动了。 */}
       <View
-        className='memory-pen-btn'
-        style={showForm ? { display: 'none' } : undefined}
+        className={`memory-pen-btn${showForm ? ' is-away' : previousCount !== null ? ' is-returning' : ''}`}
         onClick={startCreate}
       >
         <Text className='memory-pen-text'>記 一 筆</Text>
@@ -345,10 +368,12 @@ function BookkeepingPageInner({
       )}
 
       <div className='ledger-shortcuts'>
-        <button type='button' className={`ledger-shortcut recent-records-entry${previousCount !== null ? ' is-added' : ''}`}
-          aria-haspopup='dialog' onClick={openRecentRecords}
+        <button type='button' ref={recentEntry} className={`ledger-shortcut recent-records-entry${previousCount !== null ? ' is-added' : ''}`}
+          aria-haspopup='dialog' aria-expanded={activeSheet?.kind === 'recent'} onClick={openRecentRecords}
           onAnimationEnd={(event) => {
-            if (event.target === event.currentTarget) setPreviousCount(null)
+            if (event.target === event.currentTarget && event.animationName === 'recent-record-added') {
+              setPreviousCount(null)
+            }
           }}>
           <span>最近記錄</span>
           <span className='recent-records-count' aria-live='polite' aria-atomic='true'>
@@ -361,7 +386,8 @@ function BookkeepingPageInner({
           </span>
           <i className='shortcut-chevron' aria-hidden='true' />
         </button>
-        <button type='button' className='ledger-shortcut' aria-haspopup='dialog' onClick={openStatistics}>
+        <button type='button' className='ledger-shortcut' aria-haspopup='dialog'
+          aria-expanded={activeSheet?.kind === 'statistics'} onClick={openStatistics}>
           <span>收支統計</span>
           <i className='shortcut-chevron' aria-hidden='true' />
         </button>
@@ -430,7 +456,7 @@ function BookkeepingPageInner({
       {bkSettings.showMonthlyPie && <MonthlyPieChart records={records} />}
 
       {showConfetti && <IncomeConfetti onFinish={() => setShowConfetti(false)} />}
-      {saveNotice && <SaveNotice {...saveNotice} onFinish={() => setSaveNotice(null)} />}
+      {/* saveNotice && <SaveNotice {...saveNotice} onFinish={() => setSaveNotice(null)} /> */}
       {sheet?.kind === 'statistics' && <StatisticsSheet records={records} {...sheetControls} />}
       {sheet?.kind === 'recent' && (
         <RecentRecordsSheet records={records} {...sheetControls} onDelete={handleDelete}
